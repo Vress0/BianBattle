@@ -9,11 +9,12 @@ interface RealmLineProps {
 function RealmLine({ mode }: RealmLineProps) {
   const isDebate = mode === "debate";
   const ranks = isDebate ? ALL_DEBATE_RANKS : ALL_BANTER_RANKS;
-  // Entry, midpoint, and peak of the realm ladder
+  // Entry, midpoint, and peak of the realm ladder. The md/lg/xl trio is too
+  // wide for a 375px viewport, so mobile gets a smaller sm/md/lg trio.
   const milestones = [
-    { rank: ranks[0]!, size: "md" as const, stage: 1 },
-    { rank: ranks[4]!, size: "lg" as const, stage: 5 },
-    { rank: ranks[7]!, size: "xl" as const, stage: 8 },
+    { rank: ranks[0]!, size: "md" as const, mobileSize: "sm" as const, stage: 1 },
+    { rank: ranks[4]!, size: "lg" as const, mobileSize: "md" as const, stage: 5 },
+    { rank: ranks[7]!, size: "xl" as const, mobileSize: "lg" as const, stage: 8 },
   ];
 
   const border = isDebate ? "border-indigo-900/60 hover:border-indigo-700/60" : "border-amber-900/60 hover:border-amber-700/60";
@@ -39,7 +40,12 @@ function RealmLine({ mode }: RealmLineProps) {
           <div key={m.rank.tier} className="flex items-end gap-2 sm:gap-4">
             {i > 0 && <span className="pb-8 text-lg text-slate-600 sm:pb-10">→</span>}
             <div className="flex flex-col items-center gap-2">
-              <RankIcon mode={mode} rankTitle={m.rank.title} size={m.size} />
+              <span className="sm:hidden">
+                <RankIcon mode={mode} rankTitle={m.rank.title} size={m.mobileSize} />
+              </span>
+              <span className="hidden sm:inline">
+                <RankIcon mode={mode} rankTitle={m.rank.title} size={m.size} />
+              </span>
               <p className={`text-xs font-semibold sm:text-sm ${m.rank.textClass}`}>{m.rank.title}</p>
               <p className="text-[10px] text-slate-600">第 {m.stage} 境</p>
             </div>
