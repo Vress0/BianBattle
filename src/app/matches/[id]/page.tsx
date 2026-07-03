@@ -65,7 +65,7 @@ export default async function MatchPage({ params }: PageProps) {
 
   const { data: match } = await supabase
     .from("matches")
-    .select("id, title, mode, format, status, topic, pro_position, con_position, created_by, winner_side, started_at, ended_at, ended_reason, surrendered_by, is_rated, created_at, updated_at")
+    .select("id, title, mode, format, status, topic, pro_position, con_position, created_by, winner_side, started_at, ended_at, ended_reason, surrendered_by, is_rated, current_phase, current_turn_side, phase_index, phase_started_at, phase_deadline_at, created_at, updated_at")
     .eq("id", id)
     .single();
 
@@ -78,7 +78,7 @@ export default async function MatchPage({ params }: PageProps) {
 
   const { data: rawMessages } = await supabase
     .from("match_messages")
-    .select("id, match_id, user_id, side, content, round, created_at")
+    .select("id, match_id, user_id, side, content, round, phase, created_at")
     .eq("match_id", id)
     .order("created_at", { ascending: true });
 
@@ -177,6 +177,7 @@ export default async function MatchPage({ params }: PageProps) {
     side: m.side,
     content: m.content,
     round: m.round,
+    phase: m.phase ?? null,
     created_at: m.created_at,
     nickname: profileMap[m.user_id]?.nickname ?? null,
   }));
@@ -215,6 +216,11 @@ export default async function MatchPage({ params }: PageProps) {
             ended_reason: match.ended_reason ?? null,
             winner_side: match.winner_side ?? null,
             is_rated: match.is_rated ?? true,
+            current_phase: match.current_phase ?? null,
+            current_turn_side: match.current_turn_side ?? null,
+            phase_index: match.phase_index ?? 0,
+            phase_started_at: match.phase_started_at ?? null,
+            phase_deadline_at: match.phase_deadline_at ?? null,
           }}
           proPlayer={buildPlayer(proRaw)}
           conPlayer={buildPlayer(conRaw)}

@@ -14,6 +14,8 @@ import { useUserStatusRealtime, type StatusMap } from "@/hooks/useUserStatusReal
 import { GRACE_PERIOD_SECONDS } from "@/lib/match-rules";
 import { formatShortTime } from "@/lib/match-display";
 import type { UserMatchResultKey } from "@/lib/match-display";
+import DebateTimerPanel from "@/components/match/DebateTimerPanel";
+import { DEBATE_PHASE_COUNT, getPhaseLabel } from "@/lib/debate-phases";
 
 // ─── Prop types ──────────────────────────────────────────────────────────────
 
@@ -35,6 +37,7 @@ interface MatchRoomProps {
     DbMatch,
     | "id" | "title" | "mode" | "status" | "topic" | "pro_position" | "con_position"
     | "started_at" | "ended_at" | "ended_reason" | "winner_side" | "is_rated"
+    | "current_phase" | "current_turn_side" | "phase_index" | "phase_started_at" | "phase_deadline_at"
   >;
   proPlayer: PlayerInfo | null;
   conPlayer: PlayerInfo | null;
@@ -43,7 +46,7 @@ interface MatchRoomProps {
   proModerationStatus?: PublicModerationStatus;
   conModerationStatus?: PublicModerationStatus;
   initialStatuses: StatusMap;
-  messages: Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "created_at" | "nickname">[];
+  messages: Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "phase" | "created_at" | "nickname">[];
   currentUserId: string | null;
 }
 
@@ -80,6 +83,8 @@ const TYPING_IDLE_MS = 2500;
 const TYPING_STALE_MS = 5000;
 const TYPING_POLL_MS = 2000;
 const TIMEOUT_CHECK_MS = 10000;
+const PHASE_ADVANCE_POLL_MS = 2500;
+const PHASE_TICK_MS = 250;
 
 const fmtTime = formatShortTime;
 
@@ -97,6 +102,8 @@ function endedBannerText(
   const winner = winnerSide === "pro" ? "正方" : winnerSide === "con" ? "反方" : null;
   const loser = winnerSide === "pro" ? "反方" : winnerSide === "con" ? "正方" : null;
   switch (endedReason) {
+    case "debate_finished":
+      return "辯論已結束，等待 AI 裁判或結果結算。";
     case "grace_surrender":
       return "比賽已取消：開局 15 秒內認輸，不計入戰績";
     case "grace_leave":
@@ -144,6 +151,12 @@ export default function MatchRoom({
   // Grace period countdown — null until useEffect measures it (avoids server/client mismatch)
   const [graceLeft, setGraceLeft] = useState<number | null>(null);
 
+  // Debate phase countdown — null until first tick (hydration-safe)
+  const [debateSecondsLeft, setDebateSecondsLeft] = useState<number | null>(null);
+  const [isAdvancing, setIsAdvancing] = useState(false);
+  const advanceInFlightRef = useRef(false);
+  const lastAdvanceAtRef = useRef(0);
+
   // Opponent forfeit countdown (seconds left until deadline, or null)
   const [forfeitLeft, setForfeitLeft] = useState<number | null>(null);
 
@@ -183,6 +196,15 @@ export default function MatchRoom({
 
   const modeLabel = match.mode === "debate" ? "辯論" : "嘴砲";
   const modeHref = match.mode === "debate" ? "/rooms/debate" : "/rooms/banter";
+
+  // ─── Debate turn state ──────────────────────────────────────────────────────
+  // Matches activated before the phase migration have current_phase=null and
+  // remain free-form — same as banter (mirrors the server-side carve-out).
+  const isDebate = match.mode === "debate" && match.current_phase !== null;
+  const isMyTurn = !isDebate || (currentSide !== null && match.current_turn_side === currentSide);
+  const phaseExpired = isDebate && debateSecondsLeft !== null && debateSecondsLeft <= 0;
+  // The one gate for input / voice / typing-status. Banter stays free-for-all.
+  const canSpeakNow = isActive && isParticipant && (!isDebate || (isMyTurn && !phaseExpired));
 
   // Live status for both players
   const playerIds = [proPlayer?.user_id, conPlayer?.user_id].filter(Boolean) as string[];
@@ -316,6 +338,67 @@ export default function MatchRoom({
     return () => clearInterval(id);
   }, [match.status, match.started_at]);
 
+  // ─── Debate phase timer ─────────────────────────────────────────────────────
+
+  // Server-decided phase advance. Guarded so overlapping ticks/polls can't
+  // stack requests; server no-ops unless the DB deadline has truly passed.
+  const triggerAdvancePhase = useCallback(async () => {
+    if (advanceInFlightRef.current) return;
+    if (Date.now() - lastAdvanceAtRef.current < 1500) return;
+    advanceInFlightRef.current = true;
+    lastAdvanceAtRef.current = Date.now();
+    setIsAdvancing(true);
+    try {
+      const res = await fetch(`/api/matches/${match.id}/advance-phase`, { method: "POST" });
+      if (res.ok) {
+        const data = (await res.json()) as { changed?: boolean };
+        if (data.changed) router.refresh();
+      }
+    } catch {
+      // network hiccup — next poll retries
+    } finally {
+      advanceInFlightRef.current = false;
+      setIsAdvancing(false);
+    }
+  }, [match.id, router]);
+
+  // Local 1s-resolution countdown from the server-set deadline; fires an
+  // immediate advance the moment it crosses zero.
+  useEffect(() => {
+    if (!isDebate || !isActive || !match.phase_deadline_at) return;
+    const deadlineMs = new Date(match.phase_deadline_at).getTime();
+    let firedExpiry = false;
+    const tick = () => {
+      const left = Math.ceil((deadlineMs - Date.now()) / 1000);
+      setDebateSecondsLeft(left > 0 ? left : 0);
+      if (left <= 0 && !firedExpiry) {
+        firedExpiry = true;
+        triggerAdvancePhase();
+      }
+    };
+    const id = setInterval(tick, PHASE_TICK_MS);
+    return () => clearInterval(id);
+  }, [isDebate, isActive, match.phase_deadline_at, triggerAdvancePhase]);
+
+  // Backstop poll — catches the case where every client slept through expiry.
+  useEffect(() => {
+    if (!isDebate || !isActive || !match.phase_deadline_at) return;
+    const deadlineMs = new Date(match.phase_deadline_at).getTime();
+    const id = setInterval(() => {
+      if (Date.now() >= deadlineMs) triggerAdvancePhase();
+    }, PHASE_ADVANCE_POLL_MS);
+    return () => clearInterval(id);
+  }, [isDebate, isActive, match.phase_deadline_at, triggerAdvancePhase]);
+
+  // When the turn moves away from us (or expires), stop reporting "typing" so
+  // the opponent never sees a ghost indicator during their own round.
+  useEffect(() => {
+    if (!isParticipant || canSpeakNow) return;
+    if (typingThrottleRef.current) clearTimeout(typingThrottleRef.current);
+    if (typingIdleRef.current) clearTimeout(typingIdleRef.current);
+    setTypingInDb(false);
+  }, [canSpeakNow, isParticipant, setTypingInDb]);
+
   // Opponent forfeit countdown — deps array is always exactly 4 items, never conditional
   useEffect(() => {
     if (!opponentDeadline || !isActive || match.ended_at !== null || match.ended_reason !== null) return;
@@ -383,6 +466,8 @@ export default function MatchRoom({
   function handleContentChange(value: string) {
     setContent(value);
     if (!currentUserId || !currentSide) return;
+    // Not our turn (debate) → never report is_typing
+    if (!canSpeakNow) return;
     if (typingIdleRef.current) clearTimeout(typingIdleRef.current);
     const now = Date.now();
     const timeSinceLast = now - lastTypingSentRef.current;
@@ -422,25 +507,30 @@ export default function MatchRoom({
   async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault();
     if (!content.trim() || !isParticipant || !currentUserId) return;
+    if (!canSpeakNow) return;
     setActionLoading(true);
     setError(null);
     if (typingThrottleRef.current) clearTimeout(typingThrottleRef.current);
     if (typingIdleRef.current) clearTimeout(typingIdleRef.current);
     setTypingInDb(false);
-    const supabase = createClient();
-    const { error: msgErr } = await supabase.from("match_messages").insert({
-      match_id: match.id,
-      user_id: currentUserId,
-      side: currentSide,
-      content: content.trim(),
-      round: 1,
-    });
-    if (msgErr) {
+    try {
+      const res = await fetch(`/api/matches/${match.id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: content.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setError(data.error ?? "發送失敗，請稍後再試。");
+        // Turn/phase may have moved on the server — resync
+        router.refresh();
+      } else {
+        setContent("");
+        setInterimTranscript("");
+        router.refresh();
+      }
+    } catch {
       setError("發送失敗，請稍後再試。");
-    } else {
-      setContent("");
-      setInterimTranscript("");
-      router.refresh();
     }
     setActionLoading(false);
   }
@@ -494,7 +584,19 @@ export default function MatchRoom({
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   const bannerText = endedBannerText(match.status, match.ended_reason, match.winner_side);
-  const canSend = isActive && isParticipant;
+  const showInputForm = isActive && isParticipant;
+
+  const inputPlaceholder = !isDebate
+    ? "輸入你的論點…"
+    : phaseExpired
+      ? "回合切換中…"
+      : !isMyTurn
+        ? "等待對手發言中"
+        : debateSecondsLeft !== null && debateSecondsLeft <= 5
+          ? "最後幾秒，請盡快送出"
+          : debateSecondsLeft !== null && debateSecondsLeft <= 10
+            ? "剩餘時間不多，請準備收尾"
+            : "輪到你發言，輸入你的論點";
 
   return (
     <div>
@@ -692,6 +794,22 @@ export default function MatchRoom({
         </div>
       </div>
 
+      {/* Debate timer panel */}
+      {isDebate && isActive && (
+        <div className="mt-4">
+          <DebateTimerPanel
+            currentPhase={match.current_phase}
+            currentTurnSide={match.current_turn_side}
+            phaseIndex={match.phase_index}
+            totalPhases={DEBATE_PHASE_COUNT}
+            secondsLeft={debateSecondsLeft}
+            currentUserSide={currentSide}
+            isPlayer={isParticipant}
+            isAdvancing={isAdvancing}
+          />
+        </div>
+      )}
+
       {/* Main 3-column layout */}
       <div className="mt-4 grid gap-4 lg:grid-cols-4">
         {/* Pro side */}
@@ -749,6 +867,7 @@ export default function MatchRoom({
                   const alignRight = isParticipant ? isOwn : msg.side === "con";
                   const sideLabel = SIDE_LABELS[msg.side] ?? "未知";
                   const senderName = isOwn ? "你" : (msg.nickname ?? msg.user_id.slice(0, 8));
+                  const phaseLabel = getPhaseLabel(msg.phase);
 
                   return (
                     <div
@@ -762,6 +881,7 @@ export default function MatchRoom({
                       >
                         <p className={`mb-1 text-xs text-slate-400 ${alignRight ? "text-right" : "text-left"}`}>
                           {senderName} · {sideLabel} · {fmtTime(msg.created_at)}
+                          {phaseLabel && <span className="text-slate-500"> · {phaseLabel}</span>}
                         </p>
                         <p className="break-words text-sm text-white">{msg.content}</p>
                       </div>
@@ -784,26 +904,27 @@ export default function MatchRoom({
           />
 
           {/* Input area */}
-          {canSend ? (
+          {showInputForm ? (
             <form onSubmit={handleSendMessage} className="flex flex-col gap-2">
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={content}
                   onChange={(e) => handleContentChange(e.target.value)}
-                  placeholder="輸入你的論點…"
+                  placeholder={inputPlaceholder}
                   maxLength={500}
                   required
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  disabled={!canSpeakNow || actionLoading}
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 <SpeechInputButton
                   onAppendTranscript={appendTranscript}
                   onInterimTranscriptChange={setInterimTranscript}
-                  disabled={actionLoading}
+                  disabled={actionLoading || !canSpeakNow}
                 />
                 <button
                   type="submit"
-                  disabled={actionLoading || !content.trim()}
+                  disabled={actionLoading || !content.trim() || !canSpeakNow}
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
                 >
                   發送

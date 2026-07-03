@@ -160,6 +160,11 @@ export interface DbMatch {
   ended_reason: MatchEndedReason | null;
   surrendered_by: string | null;
   is_rated: boolean;
+  current_phase: string | null;
+  current_turn_side: string | null;
+  phase_index: number;
+  phase_started_at: string | null;
+  phase_deadline_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -184,6 +189,7 @@ export interface DbMatchMessage {
   side: string;
   content: string;
   round: number;
+  phase: string | null;
   created_at: string;
   nickname: string | null;
 }
