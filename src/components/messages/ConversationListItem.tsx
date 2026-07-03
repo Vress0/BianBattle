@@ -1,5 +1,7 @@
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import { getPublicModerationIcon } from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 import type { ConversationItem } from "@/hooks/useConversationsRealtime";
 
 function formatConvTime(dateStr: string | null): string {
@@ -24,6 +26,9 @@ interface Props {
 
 export default function ConversationListItem({ item }: Props) {
   const name = item.otherUser.nickname ?? item.otherUser.id.slice(0, 8);
+  const modIcon = getPublicModerationIcon(
+    (item.otherUserModerationStatus ?? "active") as PublicModerationStatus
+  );
   const statusColor =
     item.otherUserStatus === "online" || item.otherUserStatus === "idle"
       ? "bg-green-400"
@@ -44,7 +49,10 @@ export default function ConversationListItem({ item }: Props) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-semibold text-white">{name}</span>
+          <span className="truncate font-semibold text-white">
+            {name}
+            {modIcon && <span className="ml-1 text-sm">{modIcon}</span>}
+          </span>
           <div className="flex shrink-0 items-center gap-2">
             {item.last_message_at && (
               <span className="text-xs text-slate-500">

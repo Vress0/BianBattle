@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import MessageThread from "@/components/messages/MessageThread";
+import { getUserModerationStatus } from "@/lib/moderation";
 
 interface PageProps {
   params: Promise<{ conversationId: string }>;
@@ -35,11 +36,14 @@ export default async function ConversationPage({ params }: PageProps) {
       ? (conv.user_two_id as string)
       : (conv.user_one_id as string);
 
-  const { data: otherProfile } = await admin
-    .from("profiles")
-    .select("id, nickname, avatar_url")
-    .eq("id", otherId)
-    .single();
+  const [{ data: otherProfile }, otherModStatus] = await Promise.all([
+    admin
+      .from("profiles")
+      .select("id, nickname, avatar_url")
+      .eq("id", otherId)
+      .single(),
+    getUserModerationStatus(otherId),
+  ]);
 
   return (
     <MessageThread
@@ -50,6 +54,7 @@ export default async function ConversationPage({ params }: PageProps) {
         nickname: (otherProfile?.nickname as string | null) ?? null,
         avatar_url: (otherProfile?.avatar_url as string | null) ?? null,
       }}
+      otherUserModerationStatus={otherModStatus}
     />
   );
 }

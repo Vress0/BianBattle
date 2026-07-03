@@ -4,7 +4,6 @@ import {
   RANK_TIERS,
   UNIFIED_RANK_TIERS,
   UNIFIED_MMR_THRESHOLDS,
-  UNIFIED_RANK_ICONS,
   UNIFIED_RANK_TEXT_COLORS,
   UNIFIED_RANK_BORDER_COLORS,
 } from "@/lib/constants";
@@ -38,133 +37,110 @@ export function mmrToNextRank(mmr: number): number {
   return RANK_MMR_THRESHOLDS[nextTier] - mmr;
 }
 
-// ─── Unified rank system (debate + banter) ────────────────────────────────────
+// ─── Realm rank system ────────────────────────────────────────────────────────
 
 export interface DebateRankInfo {
   mode: "debate";
   tier: UnifiedRankTier;
-  baseName: string;
   title: string;
   fullName: string;
-  icon: string;
+  icon: "⚖️";
   description: string;
   textClass: string;
   borderClass: string;
   minMmr: number;
   maxMmr: number | null;
+  realmType: "論道境界";
 }
 
 export interface BanterRankInfo {
   mode: "banter";
   tier: UnifiedRankTier;
-  baseName: string;
   title: string;
   fullName: string;
-  icon: string;
-  trait: string;
-  output: string;
-  ultimate: string;
+  icon: "🔥";
   description: string;
   textClass: string;
   borderClass: string;
   minMmr: number;
   maxMmr: number | null;
+  realmType: "修嘴境界";
 }
 
-export const BANTER_HIDDEN_RANK = {
-  tier: "master" as UnifiedRankTier,
-  title: "幹話至尊",
-  trait: "混亂中立",
-  output: "廢話文學",
-  ultimate: "四兩千斤",
-  description: "直接燒乾你 CPU",
-} as const;
+// ─── Rank definitions ─────────────────────────────────────────────────────────
 
-interface DebateRankDef {
-  baseName: string;
-  title: string;
-  description: string;
-}
-
-interface BanterRankDef {
-  baseName: string;
-  title: string;
-  trait: string;
-  output: string;
-  ultimate: string;
-  description: string;
-}
+interface DebateRankDef { title: string; description: string }
+interface BanterRankDef { title: string; description: string }
 
 const DEBATE_RANK_DEF: Record<UnifiedRankTier, DebateRankDef> = {
-  bronze:   { baseName: "青銅", title: "青銅辯手", description: "剛踏入辯論場" },
-  silver:   { baseName: "白銀", title: "白銀辯手", description: "初步掌握論述技巧" },
-  gold:     { baseName: "黃金", title: "黃金辯手", description: "穩定輸出、有基本論證能力" },
-  platinum: { baseName: "鉑金", title: "鉑金辯手", description: "能有效反駁對手觀點" },
-  diamond:  { baseName: "鑽石", title: "鑽石辯手", description: "邏輯嚴密、攻防兼備" },
-  star:     { baseName: "星耀", title: "星耀辯手", description: "精準切入核心，制高點論述" },
-  master:   { baseName: "王者", title: "王者辯手", description: "辯壇頂尖，出口成章，百辯不敗" },
+  qi_refining:           { title: "人仙",     description: "初入論道，能提出基本觀點。" },
+  foundation:            { title: "地仙",     description: "立論漸穩，能守住自己的主張。" },
+  golden_core:           { title: "天仙",     description: "論證清晰，攻防開始有章法。" },
+  nascent_soul:          { title: "金仙",     description: "邏輯成型，能精準拆解對方漏洞。" },
+  spirit_transformation: { title: "太乙金仙", description: "攻守兼備，能用結構壓制戰局。" },
+  void_refining:         { title: "大羅金仙", description: "宏觀控場，能重塑整場辯論方向。" },
+  integration:           { title: "準聖",     description: "近乎無懈可擊，論點與反駁皆成體系。" },
+  tribulation:           { title: "聖人",     description: "一言定乾坤，論道已臻化境。" },
 };
 
 const BANTER_RANK_DEF: Record<UnifiedRankTier, BanterRankDef> = {
-  bronze:   { baseName: "青銅", title: "爆氣噴子",  trait: "情緒失控", output: "滿嘴髒話", ultimate: "無能狂怒",   description: "血條瞬間融化" },
-  silver:   { baseName: "白銀", title: "碎念巨嬰",  trait: "瘋狂抱怨", output: "毫無重點", ultimate: "不吐不快",   description: "旁人聽久會膩" },
-  gold:     { baseName: "黃金", title: "陰陽大師",  trait: "帶刺酸人", output: "指桑罵槐", ultimate: "冷嘲熱諷",   description: "格局太小被無視" },
-  platinum: { baseName: "鉑金", title: "邏輯判官",  trait: "據理力爭", output: "狂搬法條", ultimate: "死磕到底",   description: "認真就輸了" },
-  diamond:  { baseName: "鑽石", title: "靈魂補刀",  trait: "直擊痛點", output: "精準致命", ultimate: "一針見血",   description: "一句話讓人破防" },
-  star:     { baseName: "星耀", title: "笑裡藏刀",  trait: "心思極深", output: "高級反諷", ultimate: "綿裡藏針",   description: "把你賣了還幫你數錢" },
-  master:   { baseName: "王者", title: "天花戰神",  trait: "春風化雨", output: "幽默化解", ultimate: "降維打擊",   description: "不帶髒字吊著打" },
+  qi_refining:           { title: "練氣", description: "初入嘴道，氣勢有餘，傷害不足。" },
+  foundation:            { title: "筑基", description: "嘴力初成，開始懂得抓語病。" },
+  golden_core:           { title: "金丹", description: "一語成丹，酸中帶刺，輸出穩定。" },
+  nascent_soul:          { title: "元嬰", description: "嘴魂出竅，反應極快，句句追擊。" },
+  spirit_transformation: { title: "化神", description: "已能化梗為刃，讓對手無從招架。" },
+  void_refining:         { title: "煉虛", description: "虛實交錯，真假反諷難以分辨。" },
+  integration:           { title: "合體", description: "人梗合一，攻防一體，幾乎沒有破綻。" },
+  tribulation:           { title: "渡劫", description: "天雷嘴劫，不帶髒字也能讓人破防。" },
 };
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function getUnifiedTier(mmr: number): UnifiedRankTier {
   const tiers = [...UNIFIED_RANK_TIERS].reverse();
   for (const t of tiers) {
     if (mmr >= UNIFIED_MMR_THRESHOLDS[t]) return t;
   }
-  return "bronze";
+  return "qi_refining";
 }
 
 export function getDebateRankFromMmr(mmr: number): DebateRankInfo {
   const tier = getUnifiedTier(mmr);
   const def = DEBATE_RANK_DEF[tier];
-  const icon = UNIFIED_RANK_ICONS[tier];
   const idx = UNIFIED_RANK_TIERS.indexOf(tier);
   const nextTier = (UNIFIED_RANK_TIERS[idx + 1] as UnifiedRankTier | undefined) ?? null;
   return {
     mode: "debate",
     tier,
-    baseName: def.baseName,
     title: def.title,
-    fullName: `${icon} ${def.title}`,
-    icon,
+    fullName: `⚖️ ${def.title}`,
+    icon: "⚖️",
     description: def.description,
     textClass: UNIFIED_RANK_TEXT_COLORS[tier],
     borderClass: UNIFIED_RANK_BORDER_COLORS[tier],
     minMmr: UNIFIED_MMR_THRESHOLDS[tier],
     maxMmr: nextTier !== null ? UNIFIED_MMR_THRESHOLDS[nextTier] - 1 : null,
+    realmType: "論道境界",
   };
 }
 
 export function getBanterRankFromMmr(mmr: number): BanterRankInfo {
   const tier = getUnifiedTier(mmr);
   const def = BANTER_RANK_DEF[tier];
-  const icon = UNIFIED_RANK_ICONS[tier];
   const idx = UNIFIED_RANK_TIERS.indexOf(tier);
   const nextTier = (UNIFIED_RANK_TIERS[idx + 1] as UnifiedRankTier | undefined) ?? null;
   return {
     mode: "banter",
     tier,
-    baseName: def.baseName,
     title: def.title,
-    fullName: `${icon} ${def.baseName}・${def.title}`,
-    icon,
-    trait: def.trait,
-    output: def.output,
-    ultimate: def.ultimate,
+    fullName: `🔥 ${def.title}`,
+    icon: "🔥",
     description: def.description,
     textClass: UNIFIED_RANK_TEXT_COLORS[tier],
     borderClass: UNIFIED_RANK_BORDER_COLORS[tier],
     minMmr: UNIFIED_MMR_THRESHOLDS[tier],
     maxMmr: nextTier !== null ? UNIFIED_MMR_THRESHOLDS[nextTier] - 1 : null,
+    realmType: "修嘴境界",
   };
 }
 

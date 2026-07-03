@@ -8,6 +8,7 @@ import {
   getBanterRankFromMmr,
 } from "@/lib/rank";
 import type { DebateRankInfo, BanterRankInfo } from "@/lib/rank";
+import RankIcon from "@/components/brand/RankIcon";
 import {
   getEffectiveUserStatus,
   getStatusLabel,
@@ -353,10 +354,10 @@ function DebateRankCard({ rank, mmr }: { rank: DebateRankInfo; mmr: number }) {
     <div className={`rounded-2xl border ${rank.borderClass} bg-slate-900 p-5`}>
       <div className="flex items-center gap-2 text-sm text-slate-400">
         <span>⚖️</span>
-        <span>辯論段位</span>
+        <span>論道境界</span>
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <span className="text-3xl">{rank.icon}</span>
+        <RankIcon mode="debate" rankTitle={rank.title} size="xl" />
         <div>
           <p className={`text-lg font-bold ${rank.textClass}`}>{rank.title}</p>
           <p className="text-sm text-slate-400">{mmr.toLocaleString()} MMR</p>
@@ -372,20 +373,16 @@ function BanterRankCard({ rank, mmr }: { rank: BanterRankInfo; mmr: number }) {
     <div className={`rounded-2xl border ${rank.borderClass} bg-slate-900 p-5`}>
       <div className="flex items-center gap-2 text-sm text-slate-400">
         <span>🔥</span>
-        <span>嘴砲段位</span>
+        <span>修嘴境界</span>
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <span className="text-3xl">{rank.icon}</span>
+        <RankIcon mode="banter" rankTitle={rank.title} size="xl" />
         <div>
           <p className={`text-lg font-bold ${rank.textClass}`}>{rank.title}</p>
-          <p className="text-sm text-slate-400">{mmr.toLocaleString()} MMR · {rank.baseName}</p>
+          <p className="text-sm text-slate-400">{mmr.toLocaleString()} MMR</p>
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-        <span>特徵：{rank.trait}</span>
-        <span>大招：{rank.ultimate}</span>
-      </div>
-      <p className="mt-1 text-xs text-slate-600">{rank.description}</p>
+      <p className="mt-2 text-xs text-slate-500">{rank.description}</p>
     </div>
   );
 }

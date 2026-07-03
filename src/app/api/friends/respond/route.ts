@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { assertUserCanInteract } from "@/lib/moderation";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,6 +27,9 @@ export async function POST(request: NextRequest) {
   if (action !== "accept" && action !== "reject") {
     return NextResponse.json({ error: "無效的操作" }, { status: 400 });
   }
+
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
 
   const admin = createAdminClient();
 

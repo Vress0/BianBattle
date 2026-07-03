@@ -1,4 +1,5 @@
 import Avatar from "@/components/ui/Avatar";
+import RankIcon from "@/components/brand/RankIcon";
 import RecentResultsStrip from "@/components/ui/RecentResultsStrip";
 import FriendActionButton from "@/components/friends/FriendActionButton";
 import { calcWinRate } from "@/lib/utils";
@@ -11,6 +12,13 @@ import {
 } from "@/lib/status-display";
 import type { UserEffectiveStatus } from "@/lib/status-display";
 import type { FriendshipState } from "@/lib/friends";
+import {
+  isModerated,
+  getPublicModerationIcon,
+  getPublicModerationBadgeClass,
+  getPublicModerationLabel,
+} from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 export interface UserInfoCardProps {
   id: string;
@@ -30,6 +38,7 @@ export interface UserInfoCardProps {
   viewerId?: string | null;
   friendshipState?: FriendshipState;
   friendshipRequestId?: string | null;
+  moderationStatus?: PublicModerationStatus;
 }
 
 function StatBox({
@@ -66,6 +75,7 @@ export default function UserInfoCard({
   viewerId,
   friendshipState,
   friendshipRequestId,
+  moderationStatus = "active",
 }: UserInfoCardProps) {
   const displayName = nickname ?? id.slice(0, 8);
   const total = wins + losses;
@@ -87,6 +97,12 @@ export default function UserInfoCard({
             {sideLabel && (
               <span className="shrink-0 rounded-full border border-slate-600 px-2 py-0.5 text-xs text-slate-400">
                 {sideLabel}
+              </span>
+            )}
+            {isModerated(moderationStatus) && (
+              <span className={getPublicModerationBadgeClass(moderationStatus)}>
+                {getPublicModerationIcon(moderationStatus)}
+                {getPublicModerationLabel(moderationStatus)}
               </span>
             )}
           </div>
@@ -126,24 +142,17 @@ export default function UserInfoCard({
       <div className="mt-4 space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3">
         {/* Debate rank */}
         <div className="flex items-center gap-2 text-sm">
-          <span className="w-5 shrink-0 text-center text-base">⚖️</span>
-          <span className="w-14 shrink-0 text-xs text-slate-500">辯論段位</span>
-          <span className={`font-bold ${debateRank.textClass}`}>
-            {debateRank.icon} {debateRank.title}
-          </span>
+          <RankIcon mode="debate" rankTitle={debateRank.title} size="sm" className="shrink-0" />
+          <span className="w-14 shrink-0 text-xs text-slate-500">辯論境界</span>
+          <span className={`font-bold ${debateRank.textClass}`}>{debateRank.title}</span>
           <span className="ml-auto font-mono text-xs text-slate-500">{debateMmr} MMR</span>
         </div>
         {/* Banter rank */}
-        <div className="flex items-start gap-2 text-sm">
-          <span className="w-5 shrink-0 pt-0.5 text-center text-base">🔥</span>
-          <span className="w-14 shrink-0 pt-0.5 text-xs text-slate-500">嘴砲段位</span>
-          <div className="flex-1">
-            <span className={`font-bold ${banterRank.textClass}`}>
-              {banterRank.icon} {banterRank.title}
-            </span>
-            <p className="text-xs text-slate-600">大招：{banterRank.ultimate}</p>
-          </div>
-          <span className="shrink-0 pt-0.5 font-mono text-xs text-slate-500">{banterMmr} MMR</span>
+        <div className="flex items-center gap-2 text-sm">
+          <RankIcon mode="banter" rankTitle={banterRank.title} size="sm" className="shrink-0" />
+          <span className="w-14 shrink-0 text-xs text-slate-500">嘴砲境界</span>
+          <span className={`font-bold ${banterRank.textClass}`}>{banterRank.title}</span>
+          <span className="ml-auto font-mono text-xs text-slate-500">{banterMmr} MMR</span>
         </div>
       </div>
 
@@ -162,8 +171,8 @@ export default function UserInfoCard({
         </div>
       )}
 
-      {/* Friend action — only shown when viewer and friendship state are provided */}
-      {viewerId && friendshipState !== undefined && (
+      {/* Friend action — only shown when viewer and friendship state are provided, and target is not restricted */}
+      {viewerId && friendshipState !== undefined && !isModerated(moderationStatus) && (
         <FriendActionButton
           viewerId={viewerId}
           targetUserId={id}

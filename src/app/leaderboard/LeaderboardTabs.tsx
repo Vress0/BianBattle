@@ -4,10 +4,18 @@ import { useMemo, useState } from "react";
 import { calcWinRate } from "@/lib/utils";
 import Avatar from "@/components/ui/Avatar";
 import { getDebateRankFromMmr, getBanterRankFromMmr } from "@/lib/rank";
+import RankIcon from "@/components/brand/RankIcon";
 import { getStatusIcon, getStatusBadgeClass } from "@/lib/status-display";
 import type { UserEffectiveStatus } from "@/lib/status-display";
 import { useUserStatusRealtime } from "@/hooks/useUserStatusRealtime";
 import type { StatusMap } from "@/hooks/useUserStatusRealtime";
+import {
+  isModerated,
+  getPublicModerationIcon,
+  getPublicModerationBadgeClass,
+  getPublicModerationLabel,
+} from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 export interface LeaderboardProfile {
   id: string;
@@ -18,6 +26,7 @@ export interface LeaderboardProfile {
   debate_mmr: number;
   banter_mmr: number;
   effectiveStatus?: UserEffectiveStatus;
+  moderationStatus?: PublicModerationStatus;
 }
 
 type TabKey = "wins" | "winRate" | "debateMmr" | "banterMmr";
@@ -114,6 +123,8 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
             const debateRank = tab === "debateMmr" ? getDebateRankFromMmr(entry.debate_mmr) : null;
             const banterRank = tab === "banterMmr" ? getBanterRankFromMmr(entry.banter_mmr) : null;
             const liveStatus = statusMap[entry.id];
+            const modStatus = entry.moderationStatus ?? "active";
+            const entryModerated = isModerated(modStatus);
             return (
               <div
                 key={entry.id}
@@ -136,7 +147,7 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
                   <div className="flex items-center gap-2">
                     <Avatar src={entry.avatar_url} name={name} size="sm" />
                     <span className="truncate font-medium text-white">{name}</span>
-                    {liveStatus && liveStatus !== "offline" && (
+                    {liveStatus && liveStatus !== "offline" && !entryModerated && (
                       <span
                         className={`shrink-0 text-xs ${getStatusBadgeClass(liveStatus)}`}
                         title={liveStatus === "in_match" ? "對局中" : liveStatus === "idle" ? "閒置" : "在線"}
@@ -144,12 +155,24 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
                         {getStatusIcon(liveStatus)}
                       </span>
                     )}
+                    {entryModerated && (
+                      <span className={`shrink-0 ${getPublicModerationBadgeClass(modStatus)}`}>
+                        {getPublicModerationIcon(modStatus)}
+                        {getPublicModerationLabel(modStatus)}
+                      </span>
+                    )}
                   </div>
                   {debateRank && (
-                    <span className={`ml-8 text-xs ${debateRank.textClass}`}>{debateRank.fullName}</span>
+                    <span className={`ml-8 flex items-center gap-1 text-xs ${debateRank.textClass}`}>
+                      <RankIcon mode="debate" rankTitle={debateRank.title} size="sm" />
+                      {debateRank.title}
+                    </span>
                   )}
                   {banterRank && (
-                    <span className={`ml-8 text-xs ${banterRank.textClass}`}>{banterRank.fullName}</span>
+                    <span className={`ml-8 flex items-center gap-1 text-xs ${banterRank.textClass}`}>
+                      <RankIcon mode="banter" rankTitle={banterRank.title} size="sm" />
+                      {banterRank.title}
+                    </span>
                   )}
                 </div>
                 <span className="text-right text-green-400">{entry.wins}</span>

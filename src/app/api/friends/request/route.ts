@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { assertUserCanInteract, getUserModerationStatus } from "@/lib/moderation";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,7 +28,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "不能加自己為好友" }, { status: 400 });
   }
 
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
+
   const admin = createAdminClient();
+
+  const receiverMod = await getUserModerationStatus(receiverId);
+  if (receiverMod !== "active") {
+    return NextResponse.json({ error: "對方帳號目前不可加入好友。" }, { status: 403 });
+  }
 
   // Verify receiver exists
   const { data: receiverProfile } = await admin

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserStatusRow } from "@/lib/status-display";
+import { getPublicModerationStatus } from "@/lib/moderation-display";
 
 interface ProfileRow {
   id: string;
@@ -79,16 +80,32 @@ export async function GET() {
     }
   }
 
-  // Fetch statuses for friends
+  // Fetch statuses + moderation for friends (and all users, to show badges on requests too)
   const friendIds = friendRows.map((r) => r.otherId);
   const statusMap: Record<string, string> = {};
-  if (friendIds.length > 0) {
-    const { data: statusRows } = await admin
-      .from("user_statuses")
-      .select("user_id, status, current_match_id, current_mode, last_seen_at")
-      .in("user_id", friendIds);
+  const modMap: Record<string, { status: string; banned_until: string | null }> = {};
+
+  if (uniqueIds.length > 0) {
+    const [{ data: statusRows }, { data: modRows }] = await Promise.all([
+      friendIds.length > 0
+        ? admin
+            .from("user_statuses")
+            .select("user_id, status, current_match_id, current_mode, last_seen_at")
+            .in("user_id", friendIds)
+        : Promise.resolve({ data: null }),
+      admin
+        .from("user_moderation_status")
+        .select("user_id, status, banned_until")
+        .in("user_id", uniqueIds),
+    ]);
     for (const s of statusRows ?? []) {
       statusMap[s.user_id as string] = getEffectiveUserStatus(s as UserStatusRow);
+    }
+    for (const m of modRows ?? []) {
+      modMap[m.user_id as string] = {
+        status: m.status as string,
+        banned_until: (m.banned_until as string | null) ?? null,
+      };
     }
   }
 
@@ -107,6 +124,7 @@ export async function GET() {
         debate_mmr: p.debate_mmr,
         banter_mmr: p.banter_mmr,
         effectiveStatus: statusMap[otherId] ?? "offline",
+        moderationStatus: getPublicModerationStatus(modMap[otherId] ?? null),
       };
     })
     .filter(Boolean);

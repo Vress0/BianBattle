@@ -6,6 +6,14 @@ import { getDebateRankFromMmr, getBanterRankFromMmr } from "@/lib/rank";
 import type { UserMatchResultKey } from "@/lib/match-display";
 import type { UserEffectiveStatus } from "@/lib/status-display";
 import { getStatusIcon, getStatusLabel, getStatusBadgeClass } from "@/lib/status-display";
+import RankIcon from "@/components/brand/RankIcon";
+import {
+  isModerated,
+  getPublicModerationIcon,
+  getPublicModerationBadgeClass,
+  getPublicModerationLabel,
+} from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 export interface PlayerBattleProfile {
   userId: string;
@@ -26,6 +34,7 @@ interface Props {
   recentResults?: UserMatchResultKey[];
   isCurrentUser?: boolean;
   onViewProfile?: () => void;
+  moderationStatus?: PublicModerationStatus;
 }
 
 const SIDE_CONFIG = {
@@ -41,6 +50,7 @@ export default function PlayerBattleCard({
   recentResults,
   isCurrentUser,
   onViewProfile,
+  moderationStatus = "active",
 }: Props) {
   const config = SIDE_CONFIG[side];
   const name = player?.nickname ?? (player ? player.userId.slice(0, 8) : null);
@@ -78,14 +88,23 @@ export default function PlayerBattleCard({
           {name}
           {isCurrentUser && <span className="ml-1.5 text-xs text-indigo-400">（你）</span>}
         </p>
-        {status && (
+        {status && !isModerated(moderationStatus) && (
           <p className={`mt-0.5 text-xs ${getStatusBadgeClass(status)}`}>
             {getStatusIcon(status)} {getStatusLabel(status)}
           </p>
         )}
+        {isModerated(moderationStatus) && (
+          <span className={`mt-0.5 ${getPublicModerationBadgeClass(moderationStatus)}`}>
+            {getPublicModerationIcon(moderationStatus)}
+            {getPublicModerationLabel(moderationStatus)}
+          </span>
+        )}
       </div>
 
-      <p className={`text-sm font-semibold ${rank.textClass}`}>{rank.fullName}</p>
+      <div className={`flex items-center gap-1.5 text-sm font-semibold ${rank.textClass}`}>
+        <RankIcon mode={mode} rankTitle={rank.title} size="sm" />
+        {rank.title}
+      </div>
 
       <div className="text-center text-xs text-slate-400">
         <span className="font-mono font-bold text-white">{mmr}</span>

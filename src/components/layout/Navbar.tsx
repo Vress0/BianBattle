@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { getAdminRole } from "@/lib/admin";
 import NavbarAuthSection from "./NavbarAuthSection";
 import NavbarMessagesLink from "@/components/messages/NavbarMessagesLink";
 import NavbarNotificationsLink from "@/components/notifications/NavbarNotificationsLink";
@@ -18,13 +19,14 @@ export default async function Navbar() {
   const user = await getCurrentUserSafe(supabase);
 
   let nickname: string | null = null;
+  let isAdmin = false;
   if (user) {
-    const { data } = await supabase
-      .from("profiles")
-      .select("nickname")
-      .eq("id", user.id)
-      .single();
-    nickname = data?.nickname ?? null;
+    const [profileResult, adminRole] = await Promise.all([
+      supabase.from("profiles").select("nickname").eq("id", user.id).single(),
+      getAdminRole(user.id),
+    ]);
+    nickname = profileResult.data?.nickname ?? null;
+    isAdmin = adminRole !== null;
   }
 
   return (
@@ -64,6 +66,14 @@ export default async function Navbar() {
             )}
             {user && <NavbarMessagesLink />}
             {user && <NavbarNotificationsLink />}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-amber-400 transition-colors hover:bg-amber-900/30 hover:text-amber-300"
+              >
+                管理後台
+              </Link>
+            )}
           </nav>
           <NavbarAuthSection
             user={user ? { id: user.id, nickname } : null}

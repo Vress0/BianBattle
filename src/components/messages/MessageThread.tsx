@@ -9,6 +9,8 @@ import MessageInput from "./MessageInput";
 import { useConversationRealtime } from "@/hooks/useConversationRealtime";
 import { dedupeMessages, mergeMessages } from "@/lib/messages";
 import type { DirectMessage } from "@/lib/messages";
+import { isModerated } from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 interface Props {
   conversationId: string;
@@ -18,9 +20,15 @@ interface Props {
     nickname: string | null;
     avatar_url: string | null;
   };
+  otherUserModerationStatus?: PublicModerationStatus;
 }
 
-export default function MessageThread({ conversationId, currentUserId, otherUser }: Props) {
+export default function MessageThread({
+  conversationId,
+  currentUserId,
+  otherUser,
+  otherUserModerationStatus = "active",
+}: Props) {
   const { messages, setMessages, loading } = useConversationRealtime(conversationId);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -28,6 +36,7 @@ export default function MessageThread({ conversationId, currentUserId, otherUser
   const didInitialScroll = useRef(false);
 
   const otherName = otherUser.nickname ?? otherUser.id.slice(0, 8);
+  const otherModerated = isModerated(otherUserModerationStatus);
 
   // Scroll to bottom once on initial load
   useEffect(() => {
@@ -101,11 +110,13 @@ export default function MessageThread({ conversationId, currentUserId, otherUser
         </Link>
         <Avatar src={otherUser.avatar_url} name={otherName} size="sm" />
         <span className="flex-1 font-semibold text-white">{otherName}</span>
-        <BattleInviteButton
-          targetUserId={otherUser.id}
-          targetNickname={otherName}
-          className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-        />
+        {!otherModerated && (
+          <BattleInviteButton
+            targetUserId={otherUser.id}
+            targetNickname={otherName}
+            className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+          />
+        )}
       </div>
 
       {/* Messages area */}
@@ -132,7 +143,13 @@ export default function MessageThread({ conversationId, currentUserId, otherUser
       </div>
 
       {/* Input */}
-      <MessageInput onSend={handleSend} disabled={sending} error={sendError} />
+      {otherModerated ? (
+        <div className="border-t border-slate-800 bg-slate-950 px-4 py-3 text-center text-sm text-slate-500">
+          對方帳號目前不可接收訊息。
+        </div>
+      ) : (
+        <MessageInput onSend={handleSend} disabled={sending} error={sendError} />
+      )}
     </div>
   );
 }

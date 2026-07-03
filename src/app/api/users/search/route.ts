@@ -6,6 +6,7 @@ import { getFriendshipState } from "@/lib/friends";
 import type { FriendRequestRow, FriendshipState } from "@/lib/friends";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserStatusRow } from "@/lib/status-display";
+import { getPublicModerationStatus } from "@/lib/moderation-display";
 
 export const dynamic = "force-dynamic";
 
@@ -32,10 +33,14 @@ export async function GET(request: NextRequest) {
   const ids = profiles.map((p) => p.id as string);
 
   const supabase = await createClient();
-  const [{ data: statusRows }, viewer] = await Promise.all([
+  const [{ data: statusRows }, { data: modRows }, viewer] = await Promise.all([
     admin
       .from("user_statuses")
       .select("user_id, status, current_match_id, current_mode, last_seen_at")
+      .in("user_id", ids),
+    admin
+      .from("user_moderation_status")
+      .select("user_id, status, banned_until")
       .in("user_id", ids),
     getCurrentUserSafe(supabase),
   ]);
@@ -43,6 +48,14 @@ export async function GET(request: NextRequest) {
   const statusMap: Record<string, string> = {};
   for (const s of statusRows ?? []) {
     statusMap[s.user_id as string] = getEffectiveUserStatus(s as UserStatusRow);
+  }
+
+  const modMap: Record<string, { status: string; banned_until: string | null }> = {};
+  for (const m of modRows ?? []) {
+    modMap[m.user_id as string] = {
+      status: m.status as string,
+      banned_until: (m.banned_until as string | null) ?? null,
+    };
   }
 
   const friendshipMap: Record<string, { state: FriendshipState; requestId: string | null }> = {};
@@ -80,6 +93,7 @@ export async function GET(request: NextRequest) {
     debate_mmr: (p.debate_mmr as number) ?? 1000,
     banter_mmr: (p.banter_mmr as number) ?? 1000,
     effectiveStatus: statusMap[p.id as string] ?? "offline",
+    moderationStatus: getPublicModerationStatus(modMap[p.id as string] ?? null),
     friendshipState: viewer ? (friendshipMap[p.id as string]?.state ?? "none") : null,
     requestId: friendshipMap[p.id as string]?.requestId ?? null,
   }));

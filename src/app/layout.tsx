@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import StatusHeartbeat from "@/components/status/StatusHeartbeat";
+import ModerationWatcher from "@/components/moderation/ModerationWatcher";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -67,6 +68,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-slate-950 text-white">
         <Navbar />
+        <ModerationWatcher />
         <StatusHeartbeat />
         {children}
         <Footer />

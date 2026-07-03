@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserStatusRow } from "@/lib/status-display";
+import { assertUserCanInteract, getUserModerationStatus } from "@/lib/moderation";
+import { getPublicModerationStatus } from "@/lib/moderation-display";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +42,7 @@ export async function GET() {
   const [
     { data: profiles },
     { data: statusRows },
+    { data: modRows },
     { data: readRecords },
     { data: unreadMessages },
   ] = await Promise.all([
@@ -47,6 +50,10 @@ export async function GET() {
     admin
       .from("user_statuses")
       .select("user_id, status, current_match_id, current_mode, last_seen_at")
+      .in("user_id", otherIds),
+    admin
+      .from("user_moderation_status")
+      .select("user_id, status, banned_until")
       .in("user_id", otherIds),
     admin
       .from("direct_conversation_reads")
@@ -72,6 +79,14 @@ export async function GET() {
   const statusMap: Record<string, string> = {};
   for (const s of statusRows ?? []) {
     statusMap[s.user_id as string] = getEffectiveUserStatus(s as UserStatusRow);
+  }
+
+  const modMap: Record<string, { status: string; banned_until: string | null }> = {};
+  for (const m of modRows ?? []) {
+    modMap[m.user_id as string] = {
+      status: m.status as string,
+      banned_until: (m.banned_until as string | null) ?? null,
+    };
   }
 
   const readMap: Record<string, string | null> = {};
@@ -101,6 +116,7 @@ export async function GET() {
         avatar_url: profile?.avatar_url ?? null,
       },
       otherUserStatus: statusMap[otherId] ?? "offline",
+      otherUserModerationStatus: getPublicModerationStatus(modMap[otherId] ?? null),
       last_message_preview: c.last_message_preview as string | null,
       last_message_at: c.last_message_at as string | null,
       unread_count: unreadCounts[cid] ?? 0,
@@ -130,7 +146,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "不能和自己私訊" }, { status: 400 });
   }
 
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
+
   const admin = createAdminClient();
+
+  const targetMod = await getUserModerationStatus(targetUserId);
+  if (targetMod !== "active") {
+    return NextResponse.json({ error: "對方帳號目前不可私訊。" }, { status: 403 });
+  }
 
   const { data: targetProfile } = await admin
     .from("profiles")

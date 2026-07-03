@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { assertUserCanInteract, getUserModerationStatus } from "@/lib/moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +124,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "立場無效" }, { status: 400 });
   }
 
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
+
   const admin = createAdminClient();
+
+  const receiverMod = await getUserModerationStatus(receiverId as string);
+  if (receiverMod !== "active") {
+    return NextResponse.json({ error: "對方帳號目前不可接受對戰邀請。" }, { status: 403 });
+  }
 
   const friends = await areFriends(admin, user.id, receiverId);
   if (!friends) {

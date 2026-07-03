@@ -1,26 +1,42 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import LeaderboardTabs, { type LeaderboardProfile } from "@/app/leaderboard/LeaderboardTabs";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserStatusRow } from "@/lib/status-display";
+import { getPublicModerationStatus } from "@/lib/moderation-display";
 
 export default async function LeaderboardPage() {
   const supabase = await createClient();
+  const admin = createAdminClient();
 
   const { data: rawProfiles, error } = await supabase
     .from("profiles")
     .select("id, nickname, avatar_url, wins, losses, debate_mmr, banter_mmr")
     .limit(200);
 
-  // Fetch statuses for all profiles (best-effort — table may not exist yet)
   const userIds = (rawProfiles ?? []).map((p) => p.id as string);
   const statusMap: Record<string, UserStatusRow> = {};
+  const modMap: Record<string, { status: string; banned_until: string | null }> = {};
+
   if (userIds.length > 0) {
-    const { data: statusRows } = await supabase
-      .from("user_statuses")
-      .select("user_id, status, current_match_id, current_mode, last_seen_at")
-      .in("user_id", userIds);
+    const [{ data: statusRows }, { data: modRows }] = await Promise.all([
+      supabase
+        .from("user_statuses")
+        .select("user_id, status, current_match_id, current_mode, last_seen_at")
+        .in("user_id", userIds),
+      admin
+        .from("user_moderation_status")
+        .select("user_id, status, banned_until")
+        .in("user_id", userIds),
+    ]);
     for (const row of statusRows ?? []) {
       statusMap[row.user_id as string] = row as UserStatusRow;
+    }
+    for (const m of modRows ?? []) {
+      modMap[m.user_id as string] = {
+        status: m.status as string,
+        banned_until: (m.banned_until as string | null) ?? null,
+      };
     }
   }
 
@@ -33,6 +49,7 @@ export default async function LeaderboardPage() {
     debate_mmr: (p.debate_mmr as number) ?? 1000,
     banter_mmr: (p.banter_mmr as number) ?? 1000,
     effectiveStatus: getEffectiveUserStatus(statusMap[p.id as string] ?? null),
+    moderationStatus: getPublicModerationStatus(modMap[p.id as string] ?? null),
   }));
 
   return (

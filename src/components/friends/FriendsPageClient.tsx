@@ -7,6 +7,13 @@ import PlayerInfoModal from "@/components/match/PlayerInfoModal";
 import BattleInviteButton from "@/components/battle-invites/BattleInviteButton";
 import { getStatusIcon, getStatusBadgeClass } from "@/lib/status-display";
 import type { UserEffectiveStatus } from "@/lib/status-display";
+import {
+  isModerated,
+  getPublicModerationIcon,
+  getPublicModerationBadgeClass,
+  getPublicModerationLabel,
+} from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 interface FriendEntry {
   requestId: string;
@@ -19,6 +26,7 @@ interface FriendEntry {
   debate_mmr: number;
   banter_mmr: number;
   effectiveStatus: string;
+  moderationStatus?: PublicModerationStatus;
 }
 
 interface RequestEntry {
@@ -210,6 +218,8 @@ export default function FriendsPageClient({ viewerId }: Props) {
               const name = displayName(f);
               const status = f.effectiveStatus as UserEffectiveStatus;
               const busy = actionLoading === `remove-${f.requestId}`;
+              const modStatus = f.moderationStatus ?? "active";
+              const friendModerated = isModerated(modStatus);
               return (
                 <div
                   key={f.requestId}
@@ -217,9 +227,9 @@ export default function FriendsPageClient({ viewerId }: Props) {
                 >
                   <Avatar src={f.avatar_url} name={name} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-white">{name}</span>
-                      {status && status !== "offline" && (
+                      {status && status !== "offline" && !friendModerated && (
                         <span
                           className={`text-xs ${getStatusBadgeClass(status)}`}
                           title={
@@ -227,6 +237,12 @@ export default function FriendsPageClient({ viewerId }: Props) {
                           }
                         >
                           {getStatusIcon(status)}
+                        </span>
+                      )}
+                      {friendModerated && (
+                        <span className={getPublicModerationBadgeClass(modStatus)}>
+                          {getPublicModerationIcon(modStatus)}
+                          {getPublicModerationLabel(modStatus)}
                         </span>
                       )}
                     </div>
@@ -245,15 +261,16 @@ export default function FriendsPageClient({ viewerId }: Props) {
                     </button>
                     <button
                       onClick={() => handleStartDM(f.userId, f.requestId)}
-                      disabled={!!actionLoading}
+                      disabled={!!actionLoading || friendModerated}
                       className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:opacity-50"
+                      title={friendModerated ? "對方帳號目前不可私訊" : undefined}
                     >
                       {actionLoading === `dm-${f.requestId}` ? "前往中…" : "私訊"}
                     </button>
                     <BattleInviteButton
                       targetUserId={f.userId}
                       targetNickname={name}
-                      disabled={!!actionLoading}
+                      disabled={!!actionLoading || friendModerated}
                       className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:opacity-50"
                     />
                     <button

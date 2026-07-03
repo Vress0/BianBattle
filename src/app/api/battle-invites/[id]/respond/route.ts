@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { assertUserCanInteract } from "@/lib/moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,9 @@ export async function POST(
   const supabase = await createClient();
   const user = await getCurrentUserSafe(supabase);
   if (!user) return NextResponse.json({ error: "未登入" }, { status: 401 });
+
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
 
   let body: { action?: unknown };
   try {

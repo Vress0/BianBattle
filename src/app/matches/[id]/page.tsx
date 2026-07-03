@@ -1,11 +1,14 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserEffectiveStatus } from "@/lib/status-display";
 import { getUserMatchResult } from "@/lib/match-display";
 import type { UserMatchResultKey } from "@/lib/match-display";
 import MatchRoom from "./MatchRoom";
+import { getPublicModerationStatus } from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -56,6 +59,7 @@ function processRecentResults(data: unknown[] | null): UserMatchResultKey[] {
 export default async function MatchPage({ params }: PageProps) {
   const { id } = await params;
   const supabase = await createClient();
+  const admin = createAdminClient();
 
   const user = await getCurrentUserSafe(supabase);
 
@@ -85,8 +89,9 @@ export default async function MatchPage({ params }: PageProps) {
   const proRaw = rawPlayers?.find((p) => p.side === "pro") ?? null;
   const conRaw = rawPlayers?.find((p) => p.side === "con") ?? null;
 
-  // Expanded profile query + initial statuses + recent results (all parallel)
-  const [profilesResult, statusesResult, proRecentResult, conRecentResult] = await Promise.all([
+  // Expanded profile query + initial statuses + recent results + moderation (all parallel)
+  const playerModIds = [proRaw?.user_id, conRaw?.user_id].filter(Boolean) as string[];
+  const [profilesResult, statusesResult, proRecentResult, conRecentResult, modResult] = await Promise.all([
     allUserIds.length > 0
       ? supabase
           .from("profiles")
@@ -114,6 +119,12 @@ export default async function MatchPage({ params }: PageProps) {
           .eq("user_id", conRaw.user_id)
           .neq("match_id", id)
           .limit(20)
+      : Promise.resolve({ data: null }),
+    playerModIds.length > 0
+      ? admin
+          .from("user_moderation_status")
+          .select("user_id, status, banned_until")
+          .in("user_id", playerModIds)
       : Promise.resolve({ data: null }),
   ]);
 
@@ -144,6 +155,20 @@ export default async function MatchPage({ params }: PageProps) {
 
   const proRecentResults = processRecentResults(proRecentResult.data);
   const conRecentResults = processRecentResults(conRecentResult.data);
+
+  const modMap: Record<string, { status: string; banned_until: string | null }> = {};
+  for (const m of modResult.data ?? []) {
+    modMap[(m as { user_id: string }).user_id] = {
+      status: (m as { status: string }).status,
+      banned_until: (m as { banned_until: string | null }).banned_until ?? null,
+    };
+  }
+  const proModerationStatus: PublicModerationStatus = getPublicModerationStatus(
+    proRaw ? (modMap[proRaw.user_id] ?? null) : null
+  );
+  const conModerationStatus: PublicModerationStatus = getPublicModerationStatus(
+    conRaw ? (modMap[conRaw.user_id] ?? null) : null
+  );
 
   const messages = (rawMessages ?? []).map((m) => ({
     id: m.id,
@@ -195,6 +220,8 @@ export default async function MatchPage({ params }: PageProps) {
           conPlayer={buildPlayer(conRaw)}
           proRecentResults={proRecentResults}
           conRecentResults={conRecentResults}
+          proModerationStatus={proModerationStatus}
+          conModerationStatus={conModerationStatus}
           initialStatuses={initialStatuses}
           messages={messages}
           currentUserId={user?.id ?? null}

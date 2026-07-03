@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isInGracePeriod, opposedSide } from "@/lib/match-rules";
+import { assertUserCanInteract } from "@/lib/moderation";
 
 export async function POST(
   _request: NextRequest,
@@ -16,6 +17,9 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: "未登入" }, { status: 401 });
   }
+
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
 
   const admin = createAdminClient();
 

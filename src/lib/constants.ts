@@ -60,58 +60,65 @@ export const RANK_MMR_THRESHOLDS: Record<RankTier, number> = {
   grandmaster: 3000,
 };
 
-// ─── Unified rank system (debate + banter, thresholds: 0/800/1000/1200/1400/1600/1800) ───
+// ─── Realm rank system (debate: 論道境界 / banter: 修嘴境界) ─────────────────
 
 export const UNIFIED_RANK_TIERS = [
-  "bronze",
-  "silver",
-  "gold",
-  "platinum",
-  "diamond",
-  "star",
-  "master",
+  "qi_refining",
+  "foundation",
+  "golden_core",
+  "nascent_soul",
+  "spirit_transformation",
+  "void_refining",
+  "integration",
+  "tribulation",
 ] as const;
 
 export type UnifiedRankTier = (typeof UNIFIED_RANK_TIERS)[number];
 
 export const UNIFIED_MMR_THRESHOLDS: Record<UnifiedRankTier, number> = {
-  bronze: 0,
-  silver: 800,
-  gold: 1000,
-  platinum: 1200,
-  diamond: 1400,
-  star: 1600,
-  master: 1800,
+  qi_refining:           0,
+  foundation:            800,
+  golden_core:           1000,
+  nascent_soul:          1200,
+  spirit_transformation: 1400,
+  void_refining:         1600,
+  integration:           1800,
+  tribulation:           2000,
 };
 
+// Icons are mode-specific (⚖️ debate / 🔥 banter), not per-tier.
+// UNIFIED_RANK_ICONS kept for legacy consumers — maps each tier to an empty string.
 export const UNIFIED_RANK_ICONS: Record<UnifiedRankTier, string> = {
-  bronze: "🥉",
-  silver: "🥈",
-  gold: "🥇",
-  platinum: "💎",
-  diamond: "🔮",
-  star: "🌟",
-  master: "👑",
+  qi_refining:           "",
+  foundation:            "",
+  golden_core:           "",
+  nascent_soul:          "",
+  spirit_transformation: "",
+  void_refining:         "",
+  integration:           "",
+  tribulation:           "",
 };
 
 export const UNIFIED_RANK_TEXT_COLORS: Record<UnifiedRankTier, string> = {
-  bronze: "text-orange-400",
-  silver: "text-slate-300",
-  gold: "text-yellow-400",
-  platinum: "text-cyan-300",
-  diamond: "text-purple-400",
-  star: "text-blue-300",
-  master: "text-red-400",
+  qi_refining:           "text-slate-400",
+  foundation:            "text-green-400",
+  golden_core:           "text-amber-400",
+  nascent_soul:          "text-cyan-300",
+  spirit_transformation: "text-blue-400",
+  void_refining:         "text-violet-400",
+  integration:           "text-indigo-300",
+  tribulation:           "text-red-400",
 };
 
 export const UNIFIED_RANK_BORDER_COLORS: Record<UnifiedRankTier, string> = {
-  bronze: "border-orange-700/60",
-  silver: "border-slate-500/60",
-  gold: "border-yellow-700/60",
-  platinum: "border-cyan-700/60",
-  diamond: "border-purple-700/60",
-  star: "border-blue-700/60",
-  master: "border-red-700/60",
+  qi_refining:           "border-slate-600/60",
+  foundation:            "border-green-700/60",
+  golden_core:           "border-amber-700/60",
+  nascent_soul:          "border-cyan-700/60",
+  spirit_transformation: "border-blue-700/60",
+  void_refining:         "border-violet-700/60",
+  integration:           "border-indigo-700/60",
+  tribulation:           "border-red-800/60",
 };
 
 export const MATCH_MODES = ["1v1", "3v3", "5v5"] as const;

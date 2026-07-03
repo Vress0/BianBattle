@@ -8,6 +8,7 @@ import type { UserMatchResultKey } from "@/lib/match-display";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserEffectiveStatus, UserStatusRow } from "@/lib/status-display";
 import type { FriendshipState } from "@/lib/friends";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 interface PlayerProfile {
   id: string;
@@ -35,6 +36,7 @@ export default function PlayerInfoModal({ userId, side, viewerId, onClose }: Pro
   const [currentMode, setCurrentMode] = useState<string | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>("none");
   const [friendshipRequestId, setFriendshipRequestId] = useState<string | null>(null);
+  const [moderationStatus, setModerationStatus] = useState<PublicModerationStatus>("active");
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
 
@@ -114,22 +116,29 @@ export default function PlayerInfoModal({ userId, side, viewerId, onClose }: Pro
       setCurrentMatchId((statusData?.current_match_id as string | null) ?? null);
       setCurrentMode((statusData?.current_mode as string | null) ?? null);
 
-      // Fetch friendship state with the viewer (best-effort — not critical)
-      if (viewerId && viewerId !== userId) {
-        try {
-          const fsRes = await fetch(`/api/friends/status?userId=${userId}`);
-          if (fsRes.ok) {
-            const fsData = (await fsRes.json()) as {
-              state: FriendshipState;
-              requestId?: string | null;
-            };
-            setFriendshipState(fsData.state);
-            setFriendshipRequestId(fsData.requestId ?? null);
-          }
-        } catch {
-          // silently ignore
-        }
-      }
+      // Fetch friendship state and moderation status (best-effort — not critical)
+      await Promise.all([
+        viewerId && viewerId !== userId
+          ? fetch(`/api/friends/status?userId=${userId}`)
+              .then(async (fsRes) => {
+                if (!fsRes.ok) return;
+                const fsData = (await fsRes.json()) as {
+                  state: FriendshipState;
+                  requestId?: string | null;
+                };
+                setFriendshipState(fsData.state);
+                setFriendshipRequestId(fsData.requestId ?? null);
+              })
+              .catch(() => {})
+          : Promise.resolve(),
+        fetch(`/api/users/${userId}/public-status`)
+          .then(async (modRes) => {
+            if (!modRes.ok) return;
+            const modData = (await modRes.json()) as { moderationStatus?: PublicModerationStatus };
+            if (modData.moderationStatus) setModerationStatus(modData.moderationStatus);
+          })
+          .catch(() => {}),
+      ]);
 
       // Fetch recent match results (latest 20 matches joined, then take top 10)
       const { data: playerRows } = await supabase
@@ -206,6 +215,7 @@ export default function PlayerInfoModal({ userId, side, viewerId, onClose }: Pro
             viewerId={viewerId}
             friendshipState={friendshipState}
             friendshipRequestId={friendshipRequestId}
+            moderationStatus={moderationStatus}
           />
         )}
         <div className="mt-2">

@@ -9,6 +9,7 @@ import TypingIndicator from "@/components/match/TypingIndicator";
 import SpeechInputButton from "@/components/match/SpeechInputButton";
 import PlayerInfoModal from "@/components/match/PlayerInfoModal";
 import PlayerBattleCard, { type PlayerBattleProfile } from "@/components/match/PlayerBattleCard";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 import { useUserStatusRealtime, type StatusMap } from "@/hooks/useUserStatusRealtime";
 import { GRACE_PERIOD_SECONDS } from "@/lib/match-rules";
 import { formatShortTime } from "@/lib/match-display";
@@ -39,6 +40,8 @@ interface MatchRoomProps {
   conPlayer: PlayerInfo | null;
   proRecentResults: UserMatchResultKey[];
   conRecentResults: UserMatchResultKey[];
+  proModerationStatus?: PublicModerationStatus;
+  conModerationStatus?: PublicModerationStatus;
   initialStatuses: StatusMap;
   messages: Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "created_at" | "nickname">[];
   currentUserId: string | null;
@@ -117,6 +120,8 @@ export default function MatchRoom({
   conPlayer,
   proRecentResults,
   conRecentResults,
+  proModerationStatus = "active",
+  conModerationStatus = "active",
   initialStatuses,
   messages,
   currentUserId,
@@ -663,6 +668,7 @@ export default function MatchRoom({
                 ? () => setPlayerInfoModal({ userId: proPlayer.user_id, side: "pro" })
                 : undefined
             }
+            moderationStatus={proModerationStatus}
           />
         </div>
         <div className="flex shrink-0 items-center justify-center py-2 md:py-8">
@@ -681,6 +687,7 @@ export default function MatchRoom({
                 ? () => setPlayerInfoModal({ userId: conPlayer.user_id, side: "con" })
                 : undefined
             }
+            moderationStatus={conModerationStatus}
           />
         </div>
       </div>

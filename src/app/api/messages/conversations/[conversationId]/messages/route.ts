@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { assertUserCanInteract, getUserModerationStatus } from "@/lib/moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -92,13 +93,21 @@ export async function POST(
   const conv = await verifyParticipant(conversationId, user.id);
   if (!conv) return NextResponse.json({ error: "無法存取此對話" }, { status: 403 });
 
-  // Verify they are still friends
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
+
   const admin = createAdminClient();
   const otherId =
     (conv.user_one_id as string) === user.id
       ? (conv.user_two_id as string)
       : (conv.user_one_id as string);
 
+  const otherMod = await getUserModerationStatus(otherId);
+  if (otherMod !== "active") {
+    return NextResponse.json({ error: "對方帳號目前不可接收訊息。" }, { status: 403 });
+  }
+
+  // Verify they are still friends
   const [{ data: fwd }, { data: rev }] = await Promise.all([
     admin
       .from("friend_requests")

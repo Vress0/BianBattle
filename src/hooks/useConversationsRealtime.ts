@@ -11,6 +11,7 @@ export interface ConversationItem {
     avatar_url: string | null;
   };
   otherUserStatus: string;
+  otherUserModerationStatus: string;
   last_message_preview: string | null;
   last_message_at: string | null;
   unread_count: number;

@@ -1,8 +1,16 @@
 import Avatar from "@/components/ui/Avatar";
+import RankIcon from "@/components/brand/RankIcon";
 import FriendActionButton from "@/components/friends/FriendActionButton";
 import { getDebateRankFromMmr, getBanterRankFromMmr } from "@/lib/rank";
 import { calcWinRate } from "@/lib/utils";
 import type { FriendshipState } from "@/lib/friends";
+import {
+  isModerated,
+  getPublicModerationIcon,
+  getPublicModerationBadgeClass,
+  getPublicModerationLabel,
+} from "@/lib/moderation-display";
+import type { PublicModerationStatus } from "@/lib/moderation-display";
 
 export interface UserSearchResult {
   id: string;
@@ -14,6 +22,7 @@ export interface UserSearchResult {
   debate_mmr: number;
   banter_mmr: number;
   effectiveStatus: string;
+  moderationStatus?: PublicModerationStatus;
   friendshipState: FriendshipState | null;
   requestId: string | null;
 }
@@ -29,6 +38,8 @@ export default function UserSearchResultCard({ result, viewerId }: Props) {
   const banterRank = getBanterRankFromMmr(result.banter_mmr);
   const total = result.wins + result.losses;
   const winRate = calcWinRate(result.wins, result.losses);
+  const modStatus = result.moderationStatus ?? "active";
+  const moderated = isModerated(modStatus);
   const statusColor =
     result.effectiveStatus === "online" || result.effectiveStatus === "idle"
       ? "bg-green-400"
@@ -46,7 +57,15 @@ export default function UserSearchResultCard({ result, viewerId }: Props) {
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-white">{name}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate font-semibold text-white">{name}</p>
+            {moderated && (
+              <span className={getPublicModerationBadgeClass(modStatus)}>
+                {getPublicModerationIcon(modStatus)}
+                {getPublicModerationLabel(modStatus)}
+              </span>
+            )}
+          </div>
           <p className="font-mono text-xs text-slate-600">#{result.id.slice(0, 8)}</p>
         </div>
       </div>
@@ -56,19 +75,15 @@ export default function UserSearchResultCard({ result, viewerId }: Props) {
       )}
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-        <span>
-          ⚖️{" "}
-          <span className={debateRank.textClass}>
-            {debateRank.icon} {debateRank.title}
-          </span>
-          <span className="ml-1 font-mono text-slate-600">{result.debate_mmr}</span>
+        <span className="flex items-center gap-1">
+          <RankIcon mode="debate" rankTitle={debateRank.title} size="sm" />
+          <span className={debateRank.textClass}>{debateRank.title}</span>
+          <span className="font-mono text-slate-600">{result.debate_mmr}</span>
         </span>
-        <span>
-          🔥{" "}
-          <span className={banterRank.textClass}>
-            {banterRank.icon} {banterRank.title}
-          </span>
-          <span className="ml-1 font-mono text-slate-600">{result.banter_mmr}</span>
+        <span className="flex items-center gap-1">
+          <RankIcon mode="banter" rankTitle={banterRank.title} size="sm" />
+          <span className={banterRank.textClass}>{banterRank.title}</span>
+          <span className="font-mono text-slate-600">{result.banter_mmr}</span>
         </span>
         {total > 0 && (
           <span>
@@ -81,7 +96,7 @@ export default function UserSearchResultCard({ result, viewerId }: Props) {
         )}
       </div>
 
-      {viewerId && (
+      {viewerId && !moderated && (
         <FriendActionButton
           viewerId={viewerId}
           targetUserId={result.id}
