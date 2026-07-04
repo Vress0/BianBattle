@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import AdminBadge from "@/components/admin/AdminBadge";
 import type { DbMatch, DbMatchMessage, DbMatchTypingStatus } from "@/types";
 import TypingIndicator from "@/components/match/TypingIndicator";
 import SpeechInputButton from "@/components/match/SpeechInputButton";
@@ -11,13 +13,18 @@ import PlayerInfoModal from "@/components/match/PlayerInfoModal";
 import CultivatorDuelStage from "@/components/match/CultivatorDuelStage";
 import DuelActionSeals, { DUEL_ACTION_PLACEHOLDERS, type DuelActionKey } from "@/components/match/DuelActionSeals";
 import DuelInsightPanel from "@/components/match/DuelInsightPanel";
+import AiJudgementPanel from "@/components/match/AiJudgementPanel";
+import MatchLifecycleModal from "@/components/match/MatchLifecycleModal";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
+import UserAvatar from "@/components/user/UserAvatar";
 import { useUserStatusRealtime, type StatusMap } from "@/hooks/useUserStatusRealtime";
 import { GRACE_PERIOD_SECONDS } from "@/lib/match-rules";
 import { formatShortTime } from "@/lib/match-display";
 import type { UserMatchResultKey } from "@/lib/match-display";
 import DebateTimerPanel from "@/components/match/DebateTimerPanel";
 import { DEBATE_PHASE_COUNT, getPhaseLabel } from "@/lib/debate-phases";
+import { ACTION_TO_MESSAGE_TYPE, messageTypeLabel } from "@/lib/message-types";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 // ─── Prop types ──────────────────────────────────────────────────────────────
 
@@ -48,7 +55,8 @@ interface MatchRoomProps {
   proModerationStatus?: PublicModerationStatus;
   conModerationStatus?: PublicModerationStatus;
   initialStatuses: StatusMap;
-  messages: Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "phase" | "created_at" | "nickname">[];
+  adminBadges: Record<string, PublicAdminBadge>;
+  messages: (Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "phase" | "message_type" | "created_at" | "nickname"> & { avatarUrl: string | null })[];
   currentUserId: string | null;
 }
 
@@ -128,6 +136,7 @@ export default function MatchRoom({
   proModerationStatus = "active",
   conModerationStatus = "active",
   initialStatuses,
+  adminBadges,
   messages,
   currentUserId,
 }: MatchRoomProps) {
@@ -167,6 +176,13 @@ export default function MatchRoom({
   // Player info modal
   const [playerInfoModal, setPlayerInfoModal] = useState<{ userId: string; side: string } | null>(null);
 
+  // 戰局判令 modals — one visible at a time (result > confirm > opp-dc > return)
+  const [confirmModal, setConfirmModal] = useState<"surrender" | "leave" | null>(null);
+  const [showResultModal, setShowResultModal] = useState(false);
+  const [oppDcAck, setOppDcAck] = useState(false);
+  const [showReturnNotice, setShowReturnNotice] = useState(false);
+  const [oppReturnedToast, setOppReturnedToast] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // ─── Derived state ──────────────────────────────────────────────────────────
@@ -193,6 +209,23 @@ export default function MatchRoom({
     match.ended_at === null &&
     match.ended_reason === null &&
     opponentPlayer?.disconnected_at != null;
+
+  // Status → result-modal transition (state adjustment during render)
+  const [prevStatus, setPrevStatus] = useState(match.status);
+  if (prevStatus !== match.status) {
+    setPrevStatus(match.status);
+    if (match.status === "finished" || match.status === "cancelled") setShowResultModal(true);
+  }
+
+  // Opponent reconnect: reset the ack + fire a toast
+  const [prevOppDc, setPrevOppDc] = useState(opponentDisconnected);
+  if (prevOppDc !== opponentDisconnected) {
+    setPrevOppDc(opponentDisconnected);
+    if (!opponentDisconnected) {
+      setOppDcAck(false);
+      if (isActive) setOppReturnedToast(true);
+    }
+  }
 
   const modeLabel = match.mode === "debate" ? "辯論" : "嘴砲";
   const modeHref = match.mode === "debate" ? "/rooms/debate" : "/rooms/banter";
@@ -389,6 +422,31 @@ export default function MatchRoom({
     return () => clearTimeout(id);
   }, []);
 
+  // Arriving shortly after the match ended → show the verdict once
+  useEffect(() => {
+    if (!isEnded || !isParticipant || !match.ended_at) return;
+    if (Date.now() - new Date(match.ended_at).getTime() > 10 * 60_000) return;
+    const id = setTimeout(() => setShowResultModal(true), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 你已重返擂台 — our own seat was flagged disconnected when we came back
+  useEffect(() => {
+    const me = currentSide === "pro" ? proPlayer : currentSide === "con" ? conPlayer : null;
+    if (!isActive || !me?.disconnected_at) return;
+    const id = setTimeout(() => setShowReturnNotice(true), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-hide the opponent-returned toast
+  useEffect(() => {
+    if (!oppReturnedToast) return;
+    const id = setTimeout(() => setOppReturnedToast(false), 4000);
+    return () => clearTimeout(id);
+  }, [oppReturnedToast]);
+
   // Poll check-timeout when active
   useEffect(() => {
     if (!isActive) return;
@@ -491,7 +549,7 @@ export default function MatchRoom({
       const res = await fetch(`/api/matches/${match.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: content.trim() }),
+        body: JSON.stringify({ content: content.trim(), messageType: ACTION_TO_MESSAGE_TYPE[selectedAction] }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -510,7 +568,7 @@ export default function MatchRoom({
   }
 
   async function handleSurrender() {
-    if (!confirm("確定要認輸嗎？")) return;
+    setConfirmModal(null);
     setActionLoading(true);
     setError(null);
     const res = await fetch(`/api/matches/${match.id}/surrender`, { method: "POST" });
@@ -579,6 +637,7 @@ export default function MatchRoom({
       ? {
           userId: p.user_id,
           nickname: p.nickname,
+          avatarUrl: p.avatar_url,
           wins: p.wins,
           losses: p.losses,
           mmr: stageMode === "debate" ? p.debate_mmr : p.banter_mmr,
@@ -609,11 +668,149 @@ export default function MatchRoom({
           onClose={() => setPlayerInfoModal(null)}
         />
       )}
+
+      {/* 戰局判令 — priority: result > confirm > opponent-dc > return notice */}
+      {(() => {
+        if (showResultModal && isEnded) {
+          const reason = match.ended_reason;
+          const iWon = isParticipant && match.winner_side !== null && match.winner_side === currentSide;
+          const iLost = isParticipant && match.winner_side !== null && match.winner_side !== currentSide;
+          let tone: "danger" | "warning" | "victory" | "neutral" | "info" = "neutral";
+          let sealChar = "收";
+          let title = "戰局已收卷";
+          let bodyText: ReactNode = "本場對戰已結束。";
+          let secondaryBtn: { label: string; onClick: () => void } | undefined;
+          if (reason === "grace_leave" || reason === "grace_surrender" || match.status === "cancelled") {
+            sealChar = "撤";
+            title = "戰帖已撤";
+            bodyText = "本場於保護期內結束，未列入戰績。";
+          } else if (reason === "surrender") {
+            if (iWon) {
+              tone = "victory"; sealChar = "勝"; title = "對方認輸";
+              bodyText = "對方已交出戰帖，你取得本場勝利。";
+              secondaryBtn = { label: "查看戰局", onClick: () => router.push(`/matches/${match.id}/result`) };
+            } else if (iLost) {
+              tone = "danger"; sealChar = "認"; title = "你已認輸"; bodyText = "本場戰局已收卷。";
+            } else {
+              title = "戰局已定";
+              bodyText = `${match.winner_side === "pro" ? "反方認輸，正方獲勝" : "正方認輸，反方獲勝"}。`;
+            }
+          } else if (reason === "timeout" || reason === "timeout_forfeit") {
+            if (iWon) {
+              tone = "victory"; sealChar = "勝"; title = "對手棄戰";
+              bodyText = "對手逾時未歸，天機判定你取得勝利。";
+              secondaryBtn = { label: "查看戰局", onClick: () => router.push(`/matches/${match.id}/result`) };
+            } else if (iLost) {
+              tone = "danger"; sealChar = "棄"; title = "你已棄戰"; bodyText = "你逾時未歸，本場戰局判定對手勝利。";
+            } else {
+              title = "戰局已定"; bodyText = "一方逾時未歸，判定棄戰。";
+            }
+          } else if (reason === "debate_finished") {
+            tone = "info"; sealChar = "收"; title = "辯論已收卷";
+            bodyText = "本場辯論已完成，等待天機裁決。";
+            secondaryBtn = { label: "留在戰局", onClick: () => setShowResultModal(false) };
+          }
+          return (
+            <MatchLifecycleModal
+              open
+              tone={tone}
+              seal={sealChar}
+              title={title}
+              body={bodyText}
+              dismissible
+              onClose={() => setShowResultModal(false)}
+              primary={{ label: "返回大廳", onClick: () => router.push(modeHref), tone: "primary" }}
+              secondary={secondaryBtn}
+            />
+          );
+        }
+        if (confirmModal === "surrender") {
+          return inGracePeriod ? (
+            <MatchLifecycleModal
+              open tone="warning" seal="撤" title="撤回戰帖？"
+              body="目前仍在保護期內，認輸將撤銷本場戰帖，不列入戰績。"
+              dismissible={false} onClose={() => setConfirmModal(null)}
+              secondary={{ label: "取消", onClick: () => setConfirmModal(null) }}
+              primary={{ label: "確認撤回", onClick: handleSurrender, tone: "danger", disabled: actionLoading }}
+            />
+          ) : (
+            <MatchLifecycleModal
+              open tone="danger" seal="認" title="確定認輸？"
+              body="認輸後將判定對手勝利，本場戰局將正式收卷。"
+              dismissible={false} onClose={() => setConfirmModal(null)}
+              secondary={{ label: "再戰一回", onClick: () => setConfirmModal(null) }}
+              primary={{ label: "朱砂認輸", onClick: handleSurrender, tone: "danger", disabled: actionLoading }}
+            />
+          );
+        }
+        if (confirmModal === "leave") {
+          return inGracePeriod ? (
+            <MatchLifecycleModal
+              open tone="warning" seal="離" title="離開戰局？"
+              body="目前仍在保護期內，離開將撤銷戰帖，不列入戰績。"
+              dismissible={false} onClose={() => setConfirmModal(null)}
+              secondary={{ label: "留在擂台", onClick: () => setConfirmModal(null) }}
+              primary={{ label: "確認離開", onClick: () => { setConfirmModal(null); handleLeave(); }, tone: "danger", disabled: leaving }}
+            />
+          ) : (
+            <MatchLifecycleModal
+              open tone="warning" seal="離" title="暫離戰局？"
+              body={
+                <>
+                  離開後你有{" "}
+                  <span className="cinnabar-seal rounded px-1.5 py-0.5 font-mono text-xs font-bold">90 秒</span>{" "}
+                  可以回到戰局。若 90 秒內未歸，將判定棄戰。
+                </>
+              }
+              dismissible={false} onClose={() => setConfirmModal(null)}
+              secondary={{ label: "留在擂台", onClick: () => setConfirmModal(null) }}
+              primary={{ label: "暫離戰局", onClick: () => { setConfirmModal(null); handleLeave(); }, tone: "danger", disabled: leaving }}
+            />
+          );
+        }
+        if (opponentDisconnected && isActive && !isEnded && isParticipant && !oppDcAck) {
+          return (
+            <MatchLifecycleModal
+              open tone="warning" seal="離" title="對手暫離戰局"
+              body={
+                <>
+                  對手已離開擂台。若 <span className="font-bold text-amber-200">90 秒</span>內未歸，將判定棄戰。
+                </>
+              }
+              countdownText={
+                forfeitLeft !== null
+                  ? `剩餘 ${String(Math.floor(forfeitLeft / 60)).padStart(2, "0")}:${String(forfeitLeft % 60).padStart(2, "0")}`
+                  : "等待判定計時…"
+              }
+              dismissible onClose={() => setOppDcAck(true)}
+              primary={{ label: "我知道了", onClick: () => setOppDcAck(true), tone: "primary" }}
+            />
+          );
+        }
+        if (showReturnNotice && isActive) {
+          return (
+            <MatchLifecycleModal
+              open tone="info" seal="歸" title="你已重返擂台"
+              body="戰局繼續，請留意目前回合。"
+              dismissible onClose={() => setShowReturnNotice(false)}
+              primary={{ label: "繼續論戰", onClick: () => setShowReturnNotice(false), tone: "primary" }}
+            />
+          );
+        }
+        return null;
+      })()}
+
+      {/* 對手已返回 toast */}
+      {oppReturnedToast && (
+        <div className="fixed bottom-6 left-1/2 z-[80] -translate-x-1/2 rounded-full border border-emerald-400/40 bg-[#0a1020]/95 px-4 py-2 text-sm text-emerald-300 shadow-lg backdrop-blur">
+          ✓ 對手已返回擂台
+        </div>
+      )}
       {/* Top nav row */}
       <div className="mb-4 flex items-center justify-between">
         {isParticipant ? (
           <button
-            onClick={handleLeave}
+            onClick={() => (isActive ? setConfirmModal("leave") : handleLeave())}
             disabled={leaving || actionLoading}
             className="inline-flex items-center gap-1 text-sm text-slate-400 transition-colors hover:text-white disabled:opacity-50"
           >
@@ -645,7 +842,7 @@ export default function MatchRoom({
           {/* Surrender button */}
           {isActive && isParticipant && (
             <button
-              onClick={handleSurrender}
+              onClick={() => setConfirmModal("surrender")}
               disabled={actionLoading}
               className="cinnabar-seal rounded-lg px-3 py-1 text-xs transition-colors disabled:opacity-50"
             >
@@ -731,6 +928,9 @@ export default function MatchRoom({
         </div>
       )}
 
+      {/* 天機裁決 */}
+      {isEnded && <AiJudgementPanel matchId={match.id} />}
+
       {/* Opponent disconnected notice */}
       {opponentDisconnected && isParticipant && (
         <div className="mt-3 rounded-lg border border-orange-800/50 bg-orange-950/30 px-4 py-2.5">
@@ -774,6 +974,8 @@ export default function MatchRoom({
         conRecentResults={conRecentResults}
         proModeration={proModerationStatus}
         conModeration={conModerationStatus}
+        proAdminBadge={proPlayer ? adminBadges[proPlayer.user_id] ?? null : null}
+        conAdminBadge={conPlayer ? adminBadges[conPlayer.user_id] ?? null : null}
         currentSide={currentSide as "pro" | "con" | null}
         loggedIn={!!currentUserId}
         actionLoading={actionLoading}
@@ -813,6 +1015,7 @@ export default function MatchRoom({
           title={leftLogTitle}
           accent={leftLogSide === "pro" ? "jade" : "ember"}
           messages={leftLogMsgs}
+          adminBadges={adminBadges}
         />
 
       {/* Messages + input — 論戰書簡 */}
@@ -830,13 +1033,22 @@ export default function MatchRoom({
                   const alignRight = isParticipant ? isOwn : msg.side === "con";
                   const sideLabel = SIDE_LABELS[msg.side] ?? "未知";
                   const senderName = isOwn ? "你" : (msg.nickname ?? msg.user_id.slice(0, 8));
-                  const phaseLabel = getPhaseLabel(msg.phase);
+                  const strikeLabel = messageTypeLabel(msg.message_type) ?? getPhaseLabel(msg.phase);
 
                   return (
                     <div
                       key={msg.id}
-                      className={`flex ${alignRight ? "justify-end" : "justify-start"}`}
+                      className={`flex items-end gap-1.5 ${alignRight ? "justify-end" : "justify-start"}`}
                     >
+                      {!alignRight && (
+                        <UserAvatar
+                          avatarUrl={msg.avatarUrl}
+                          nickname={msg.nickname}
+                          size="xs"
+                          side={msg.side === "pro" ? "pro" : "con"}
+                          className="mb-0.5"
+                        />
+                      )}
                       <div
                         className={`max-w-[80%] rounded-2xl px-3 py-2 ${
                           msg.side === "pro"
@@ -844,12 +1056,27 @@ export default function MatchRoom({
                             : "border border-amber-300/20 bg-gradient-to-br from-amber-950/40 to-[#160e0c]"
                         }${isOwn ? " ring-1 ring-amber-100/15" : ""}${lastMsg && lastMsg.id === msg.id ? " duel-bubble-flash" : ""}`}
                       >
-                        <p className={`mb-1 text-xs text-slate-400 ${alignRight ? "text-right" : "text-left"}`}>
-                          {senderName} · {sideLabel} · {fmtTime(msg.created_at)}
-                          {phaseLabel && <span className="text-amber-200/60"> · 「{phaseLabel}」</span>}
+                        <p className={`mb-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400 ${alignRight ? "justify-end text-right" : "justify-start text-left"}`}>
+                          <span>{senderName}</span>
+                          <AdminBadge
+                            role={adminBadges[msg.user_id]?.role}
+                            title={adminBadges[msg.user_id]?.title}
+                            size="xs"
+                          />
+                          <span>· {sideLabel} · {fmtTime(msg.created_at)}</span>
+                          {strikeLabel && <span className="text-amber-200/60"> · 「{strikeLabel}」</span>}
                         </p>
                         <p className="break-words text-sm text-white">{msg.content}</p>
                       </div>
+                      {alignRight && (
+                        <UserAvatar
+                          avatarUrl={msg.avatarUrl}
+                          nickname={msg.nickname}
+                          size="xs"
+                          side={msg.side === "pro" ? "pro" : "con"}
+                          className="mb-0.5"
+                        />
+                      )}
                     </div>
                   );
                 })}
@@ -915,6 +1142,7 @@ export default function MatchRoom({
           title={rightLogTitle}
           accent={rightLogSide === "pro" ? "jade" : "ember"}
           messages={rightLogMsgs}
+          adminBadges={adminBadges}
         />
       </div>
     </div>

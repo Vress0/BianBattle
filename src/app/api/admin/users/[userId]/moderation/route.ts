@@ -14,7 +14,7 @@ export async function POST(
   if (!auth.ok) return auth.response;
 
   if (!canManageUsers(auth.role)) {
-    return NextResponse.json({ error: "版主無法執行停權操作" }, { status: 403 });
+    return NextResponse.json({ error: "無法執行停權操作" }, { status: 403 });
   }
 
   // Cannot moderate yourself
@@ -40,15 +40,15 @@ export async function POST(
 
   const admin = createAdminClient();
 
-  // Prevent moderating owners
+  // Prevent moderating founders
   const targetRole = await getAdminRole(userId);
-  if (targetRole === "owner") {
-    return NextResponse.json({ error: "無法停權 owner" }, { status: 403 });
+  if (targetRole === "founder") {
+    return NextResponse.json({ error: "無法停權太祖" }, { status: 403 });
   }
 
-  // Prevent admin from moderating other admins (only owner can)
-  if (targetRole === "admin" && auth.role !== "owner") {
-    return NextResponse.json({ error: "只有 owner 可以停權其他管理員" }, { status: 403 });
+  // Prevent admins from moderating other admins (only founder can)
+  if (targetRole === "admin" && auth.role !== "founder") {
+    return NextResponse.json({ error: "只有太祖可以停權諸侯" }, { status: 403 });
   }
 
   const now = new Date().toISOString();

@@ -43,13 +43,13 @@ export async function GET(request: NextRequest) {
       ? admin.from("user_statuses").select("user_id, last_seen_at, status").in("user_id", profileIds)
       : Promise.resolve({ data: null }),
     profileIds.length > 0
-      ? admin.from("admin_roles").select("user_id, role").in("user_id", profileIds)
+      ? admin.from("admin_members").select("user_id, role, title").in("user_id", profileIds)
       : Promise.resolve({ data: null }),
   ]);
 
   type ModRow = { user_id: string; status: string; reason: string | null; banned_until: string | null };
   type StatusRow = { user_id: string; last_seen_at: string; status: string };
-  type RoleRow = { user_id: string; role: string };
+  type RoleRow = { user_id: string; role: string; title: string };
 
   const modMap: Record<string, ModRow> = {};
   for (const m of (modResult.data ?? []) as ModRow[]) {
@@ -59,9 +59,9 @@ export async function GET(request: NextRequest) {
   for (const s of (statusResult.data ?? []) as StatusRow[]) {
     statusMap[s.user_id] = s;
   }
-  const roleMap: Record<string, string> = {};
+  const roleMap: Record<string, { role: string; title: string }> = {};
   for (const r of (adminRolesResult.data ?? []) as RoleRow[]) {
-    roleMap[r.user_id] = r.role;
+    roleMap[r.user_id] = { role: r.role, title: r.title };
   }
 
   let users = profiles.map((p) => {
@@ -81,7 +81,8 @@ export async function GET(request: NextRequest) {
       debate_mmr:  (p.debate_mmr as number | null) ?? 1000,
       banter_mmr:  (p.banter_mmr as number | null) ?? 1000,
       created_at:  p.created_at as string,
-      admin_role:  roleMap[p.id as string] ?? null,
+      admin_role:  roleMap[p.id as string]?.role ?? null,
+      admin_title: roleMap[p.id as string]?.title ?? null,
       moderation: mod
         ? { status: effectiveMod, reason: mod.reason, banned_until: mod.banned_until }
         : null,

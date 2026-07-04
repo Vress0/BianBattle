@@ -2,11 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminBadge from "@/components/admin/AdminBadge";
+import UserAvatar from "@/components/user/UserAvatar";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 interface InviteEntry {
   id: string;
   mode: string;
+  inviterUserId: string;
   inviterNickname: string;
+  inviterAvatarUrl?: string | null;
+  adminBadge?: PublicAdminBadge | null;
   inviterMmr: number;
   inviterWins: number;
   inviterLosses: number;
@@ -121,8 +127,20 @@ export default function MatchInvitePanel({ mode, isLoggedIn }: MatchInvitePanelP
           >
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-amber-200/80">戰帖送達</p>
-              <p className="serif-display mt-0.5 text-sm font-bold text-amber-50">
-                ⚔️ {invite.inviterNickname} 邀你{accent.label}
+              <p className="serif-display mt-0.5 flex flex-wrap items-center gap-1.5 text-sm font-bold text-amber-50">
+                <UserAvatar
+                  avatarUrl={invite.inviterAvatarUrl}
+                  nickname={invite.inviterNickname}
+                  size="sm"
+                  side={isDebate ? "pro" : "con"}
+                />
+                <span>{invite.inviterNickname}</span>
+                <AdminBadge
+                  role={invite.adminBadge?.role}
+                  title={invite.adminBadge?.title}
+                  size="xs"
+                />
+                <span>邀你{accent.label}</span>
               </p>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
                 <span className="font-mono">{invite.inviterMmr.toLocaleString()} MMR</span>

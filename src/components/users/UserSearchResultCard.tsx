@@ -1,9 +1,11 @@
 import Avatar from "@/components/ui/Avatar";
 import RankIcon from "@/components/brand/RankIcon";
 import FriendActionButton from "@/components/friends/FriendActionButton";
+import AdminBadge from "@/components/admin/AdminBadge";
 import { getDebateRankFromMmr, getBanterRankFromMmr } from "@/lib/rank";
 import { calcWinRate } from "@/lib/utils";
 import type { FriendshipState } from "@/lib/friends";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 import {
   isModerated,
   getPublicModerationIcon,
@@ -23,6 +25,7 @@ export interface UserSearchResult {
   banter_mmr: number;
   effectiveStatus: string;
   moderationStatus?: PublicModerationStatus;
+  adminBadge?: PublicAdminBadge | null;
   friendshipState: FriendshipState | null;
   requestId: string | null;
 }
@@ -59,6 +62,11 @@ export default function UserSearchResultCard({ result, viewerId }: Props) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate font-semibold text-white">{name}</p>
+            <AdminBadge
+              role={result.adminBadge?.role}
+              title={result.adminBadge?.title}
+              size="xs"
+            />
             {moderated && (
               <span className={getPublicModerationBadgeClass(modStatus)}>
                 {getPublicModerationIcon(modStatus)}

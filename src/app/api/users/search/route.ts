@@ -7,6 +7,7 @@ import type { FriendRequestRow, FriendshipState } from "@/lib/friends";
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserStatusRow } from "@/lib/status-display";
 import { getPublicModerationStatus } from "@/lib/moderation-display";
+import { getAdminBadgesByUserIds } from "@/lib/admin-public";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
   const ids = profiles.map((p) => p.id as string);
 
   const supabase = await createClient();
-  const [{ data: statusRows }, { data: modRows }, viewer] = await Promise.all([
+  const [{ data: statusRows }, { data: modRows }, adminBadges, viewer] = await Promise.all([
     admin
       .from("user_statuses")
       .select("user_id, status, current_match_id, current_mode, last_seen_at")
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest) {
       .from("user_moderation_status")
       .select("user_id, status, banned_until")
       .in("user_id", ids),
+    getAdminBadgesByUserIds(ids),
     getCurrentUserSafe(supabase),
   ]);
 
@@ -94,6 +96,7 @@ export async function GET(request: NextRequest) {
     banter_mmr: (p.banter_mmr as number) ?? 1000,
     effectiveStatus: statusMap[p.id as string] ?? "offline",
     moderationStatus: getPublicModerationStatus(modMap[p.id as string] ?? null),
+    adminBadge: adminBadges[p.id as string] ?? null,
     friendshipState: viewer ? (friendshipMap[p.id as string]?.state ?? "none") : null,
     requestId: friendshipMap[p.id as string]?.requestId ?? null,
   }));

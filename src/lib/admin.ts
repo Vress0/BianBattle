@@ -4,33 +4,58 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 
-export type AdminRole = "owner" | "admin" | "moderator";
+export type AdminRole = "founder" | "admin";
+export type AdminTitle = "太祖" | "始皇" | "諸侯";
 
-// ─── Role helpers ─────────────────────────────────────────────────────────────
+export interface AdminMember {
+  userId: string;
+  role: AdminRole;
+  title: AdminTitle;
+}
 
-export async function getAdminRole(userId: string): Promise<AdminRole | null> {
+type AdminOk = {
+  ok: true;
+  user: { id: string };
+  admin: AdminMember;
+  role: AdminRole;
+  title: AdminTitle;
+};
+type AdminFail = { ok: false; response: NextResponse };
+export type AdminAuth = AdminOk | AdminFail;
+
+type FounderOk = AdminOk & { role: "founder"; admin: AdminMember & { role: "founder" } };
+export type FounderAuth = FounderOk | AdminFail;
+
+export async function getAdminMember(userId: string): Promise<AdminMember | null> {
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("admin_roles")
-    .select("role")
+  const { data, error } = await admin
+    .from("admin_members")
+    .select("user_id, role, title")
     .eq("user_id", userId)
     .maybeSingle();
-  return (data?.role as AdminRole) ?? null;
+
+  if (error || !data) return null;
+
+  const role = data.role as AdminRole;
+  const title = data.title as AdminTitle;
+  if (!["founder", "admin"].includes(role)) return null;
+  if (!["太祖", "始皇", "諸侯"].includes(title)) return null;
+
+  return {
+    userId: data.user_id as string,
+    role,
+    title,
+  };
 }
 
-export function canManageUsers(role: AdminRole): boolean {
-  return role === "owner" || role === "admin";
+export async function isFounder(userId: string): Promise<boolean> {
+  const member = await getAdminMember(userId);
+  return member?.role === "founder";
 }
 
-export function canManageAdmins(role: AdminRole): boolean {
-  return role === "owner";
+export async function isAdmin(userId: string): Promise<boolean> {
+  return (await getAdminMember(userId)) !== null;
 }
-
-// ─── Request guards ───────────────────────────────────────────────────────────
-
-type AdminOk = { ok: true; user: { id: string }; role: AdminRole };
-type AdminFail = { ok: false; response: NextResponse };
-type AdminAuth = AdminOk | AdminFail;
 
 export async function requireAdmin(): Promise<AdminAuth> {
   const supabase = await createClient();
@@ -38,29 +63,53 @@ export async function requireAdmin(): Promise<AdminAuth> {
   if (!user) {
     return { ok: false, response: NextResponse.json({ error: "未登入" }, { status: 401 }) };
   }
-  const role = await getAdminRole(user.id);
-  if (!role) {
+
+  const member = await getAdminMember(user.id);
+  if (!member) {
     return { ok: false, response: NextResponse.json({ error: "無管理員權限" }, { status: 403 }) };
   }
-  return { ok: true, user: { id: user.id }, role };
+
+  return {
+    ok: true,
+    user: { id: user.id },
+    admin: member,
+    role: member.role,
+    title: member.title,
+  };
 }
 
-type OwnerOk = { ok: true; user: { id: string }; role: "owner" };
-type OwnerAuth = OwnerOk | AdminFail;
-
-export async function requireOwner(): Promise<OwnerAuth> {
+export async function requireFounder(): Promise<FounderAuth> {
   const result = await requireAdmin();
   if (!result.ok) return result;
-  if (result.role !== "owner") {
+  if (result.role !== "founder") {
     return {
       ok: false,
-      response: NextResponse.json({ error: "需要最高管理員權限" }, { status: 403 }),
+      response: NextResponse.json({ error: "需要太祖權限" }, { status: 403 }),
     };
   }
-  return { ok: true, user: result.user, role: "owner" };
+  return { ...result, role: "founder", admin: { ...result.admin, role: "founder" } };
 }
 
-// ─── Audit log ────────────────────────────────────────────────────────────────
+export function canManageUsers(role: AdminRole): boolean {
+  return role === "founder" || role === "admin";
+}
+
+export function canManageAdmins(role: AdminRole): boolean {
+  return role === "founder";
+}
+
+export function adminRoleLabel(role: AdminRole): string {
+  return role === "founder" ? "太祖" : "諸侯";
+}
+
+// Compatibility for older admin routes/components while they are migrated.
+export async function getAdminRole(userId: string): Promise<AdminRole | null> {
+  return (await getAdminMember(userId))?.role ?? null;
+}
+
+export async function requireOwner(): Promise<FounderAuth> {
+  return requireFounder();
+}
 
 export async function writeAuditLog(
   actorId: string | null,
@@ -81,6 +130,6 @@ export async function writeAuditLog(
       details:         opts?.details        ?? null,
     });
   } catch {
-    // Best-effort — never crash the caller if audit logging fails
+    // Best-effort — never crash the caller if audit logging fails.
   }
 }

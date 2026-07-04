@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Avatar from "@/components/ui/Avatar";
+import AdminBadge from "@/components/admin/AdminBadge";
 import UserInfoCard from "@/components/profile/UserInfoCard";
 import { calcWinRate } from "@/lib/utils";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 export interface PlayerInfo {
   id: string;
@@ -15,6 +17,7 @@ export interface PlayerInfo {
   debateMmr: number;
   banterMmr: number;
   side: string;
+  adminBadge?: PublicAdminBadge | null;
 }
 
 interface Props {
@@ -48,7 +51,14 @@ function PlayerCard({
       <div className="flex items-center gap-3">
         <Avatar src={player.avatarUrl} name={displayName} size="md" />
         <div className="min-w-0">
-          <p className="truncate font-semibold text-white">{displayName}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <p className="truncate font-semibold text-white">{displayName}</p>
+            <AdminBadge
+              role={player.adminBadge?.role}
+              title={player.adminBadge?.title}
+              size="xs"
+            />
+          </div>
           <p className="text-xs text-slate-400">{sideLabel}</p>
         </div>
       </div>
@@ -97,6 +107,7 @@ export default function ResultPagePlayersSection({ proPlayer, conPlayer }: Props
               debateMmr={modalPlayer.debateMmr}
               banterMmr={modalPlayer.banterMmr}
               side={modalPlayer.side}
+              adminBadge={modalPlayer.adminBadge}
             />
             <div className="mt-2">
               <button

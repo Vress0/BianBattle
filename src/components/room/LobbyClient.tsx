@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import AdminBadge from "@/components/admin/AdminBadge";
 import CreateMatchForm from "@/components/room/CreateMatchForm";
 import QuickMatchPanel from "@/components/room/QuickMatchPanel";
 import MatchInvitePanel from "@/components/room/MatchInvitePanel";
@@ -10,6 +11,7 @@ import { STATUS_LABELS, formatDateTime } from "@/lib/match-display";
 import { getPhaseLabel } from "@/lib/debate-phases";
 import { useUserStatusRealtime } from "@/hooks/useUserStatusRealtime";
 import { getStatusIcon, getStatusBadgeClass } from "@/lib/status-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -20,6 +22,7 @@ export interface LobbySlot {
   mmr: number | null;
   wins: number | null;
   losses: number | null;
+  adminBadge?: PublicAdminBadge | null;
 }
 
 export interface LobbyRoomEntry {
@@ -244,6 +247,7 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
         <>
           <Avatar src={slot.avatarUrl} name={slot.nickname} size="xs" />
           <span className="truncate text-sm text-slate-300">{slot.nickname}</span>
+          <AdminBadge role={slot.adminBadge?.role} title={slot.adminBadge?.title} size="xs" />
           {statusDot(slot.userId)}
           {slot.mmr !== null && (
             <span className="shrink-0 font-mono text-[11px] text-slate-500">{slot.mmr}</span>

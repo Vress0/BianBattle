@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { advanceDebatePhaseIfExpired } from "@/lib/debate-engine";
+import { isApiMessageType } from "@/lib/message-types";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +26,16 @@ export async function POST(
   }
 
   let content: string;
+  let messageType: string | null = null;
   try {
-    const body = (await request.json()) as { content?: unknown };
+    const body = (await request.json()) as { content?: unknown; messageType?: unknown };
     content = typeof body.content === "string" ? body.content.trim() : "";
+    if (body.messageType !== undefined && body.messageType !== null) {
+      if (!isApiMessageType(body.messageType)) {
+        return NextResponse.json({ error: "出招類型不正確" }, { status: 400 });
+      }
+      messageType = body.messageType;
+    }
   } catch {
     return NextResponse.json({ error: "請輸入訊息內容" }, { status: 400 });
   }
@@ -93,6 +101,7 @@ export async function POST(
     content,
     round: messageRound,
     phase: messagePhase,
+    message_type: messageType,
   });
 
   if (insertError) {

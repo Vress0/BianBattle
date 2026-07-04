@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import AdminBadge from "@/components/admin/AdminBadge";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,7 @@ interface UserRow {
   banter_mmr: number;
   created_at: string;
   admin_role: string | null;
+  admin_title: string | null;
   moderation: { status: string; reason: string | null; banned_until: string | null } | null;
   last_seen_at: string | null;
 }
@@ -82,6 +84,9 @@ function actionLabel(action: string) {
     unban_user:   "解除停權",
     assign_role:  "指定管理員",
     remove_role:  "移除管理員",
+    assign_admin_member: "冊封諸侯",
+    remove_admin_member: "移除諸侯",
+    update_admin_member_title: "修改管理稱號",
     moderate_user: "修改停權狀態",
   };
   return map[action] ?? action;
@@ -90,7 +95,8 @@ function actionLabel(action: string) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function AdminDashboardClient({ adminRole }: { adminRole: string }) {
-  const isOwnerOrAdmin = adminRole === "owner" || adminRole === "admin";
+  const isFounder = adminRole === "founder";
+  const isFounderOrAdmin = adminRole === "founder" || adminRole === "admin";
 
   const [activeTab, setActiveTab]   = useState<Tab>("users");
   const [stats, setStats]           = useState<Stats | null>(null);
@@ -240,7 +246,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
     { id: "overview", label: "總覽" },
     { id: "users",    label: "玩家管理" },
     { id: "matches",  label: "對局管理" },
-    { id: "logs",     label: "操作紀錄" },
+    ...(isFounder ? [{ id: "logs" as const, label: "系統紀錄" }] : []),
   ];
 
   // ─── Render ──────────────────────────────────────────────────────────────────
@@ -411,7 +417,8 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
             {users.map((u) => {
               const modStatus = u.moderation?.status ?? "active";
               const name = u.nickname ?? u.id.slice(0, 8);
-              const isOwner = u.admin_role === "owner";
+              const isProtectedFounder = u.admin_role === "founder";
+              const canModerateTarget = isFounder || !u.admin_role;
               return (
                 <div
                   key={u.id}
@@ -421,9 +428,11 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-white">{name}</p>
                       {u.admin_role && (
-                        <span className="rounded-full bg-indigo-900/50 px-2 py-0.5 text-xs text-indigo-400">
-                          {u.admin_role === "owner" ? "最高管理員" : u.admin_role === "admin" ? "管理員" : "版主"}
-                        </span>
+                        <AdminBadge
+                          role={u.admin_role === "founder" ? "founder" : "admin"}
+                          title={u.admin_title}
+                          size="xs"
+                        />
                       )}
                       {statusBadge(modStatus)}
                     </div>
@@ -441,8 +450,8 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
                     )}
                   </div>
 
-                  {/* Action buttons — only admin/owner and not for owners */}
-                  {isOwnerOrAdmin && !isOwner && (
+                  {/* Action buttons — admins can moderate users; only founder can moderate admins. */}
+                  {isFounderOrAdmin && !isProtectedFounder && canModerateTarget && (
                     <div className="flex shrink-0 flex-wrap gap-2">
                       {modStatus === "active" && (
                         <>

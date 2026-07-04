@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import AdminBadge from "@/components/admin/AdminBadge";
 import { STATUS_LABELS, winnerSideLabel, formatDateTime } from "@/lib/match-display";
 import { useUserStatusRealtime } from "@/hooks/useUserStatusRealtime";
 import { getStatusIcon, getStatusBadgeClass } from "@/lib/status-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 export interface RoomEntry {
   id: string;
@@ -18,9 +20,11 @@ export interface RoomEntry {
   proNickname: string | null;
   proAvatarUrl: string | null;
   proUserId: string | null;
+  proAdminBadge?: PublicAdminBadge | null;
   conNickname: string | null;
   conAvatarUrl: string | null;
   conUserId: string | null;
+  conAdminBadge?: PublicAdminBadge | null;
   filled: number;
 }
 
@@ -134,6 +138,11 @@ export default function RoomListClient({ mode, rooms }: RoomListClientProps) {
                   <div className="flex items-center gap-1.5">
                     <Avatar src={room.proAvatarUrl} name={proName} size="xs" />
                     <span>{proName}</span>
+                    <AdminBadge
+                      role={room.proAdminBadge?.role}
+                      title={room.proAdminBadge?.title}
+                      size="xs"
+                    />
                     {room.proUserId && statusMap[room.proUserId] && statusMap[room.proUserId] !== "offline" && (
                       <span
                         className={`text-xs ${getStatusBadgeClass(statusMap[room.proUserId]!)}`}
@@ -147,6 +156,11 @@ export default function RoomListClient({ mode, rooms }: RoomListClientProps) {
                   <div className="flex items-center gap-1.5">
                     <Avatar src={room.conAvatarUrl} name={conName} size="xs" />
                     <span>{conName}</span>
+                    <AdminBadge
+                      role={room.conAdminBadge?.role}
+                      title={room.conAdminBadge?.title}
+                      size="xs"
+                    />
                     {room.conUserId && statusMap[room.conUserId] && statusMap[room.conUserId] !== "offline" && (
                       <span
                         className={`text-xs ${getStatusBadgeClass(statusMap[room.conUserId]!)}`}

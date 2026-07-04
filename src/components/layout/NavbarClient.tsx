@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import NavbarAuthSection from "./NavbarAuthSection";
 import NavbarMessagesLink from "@/components/messages/NavbarMessagesLink";
 import NavbarNotificationsLink from "@/components/notifications/NavbarNotificationsLink";
+import AdminBadge from "@/components/admin/AdminBadge";
 
 const NAV_LINKS = [
   { href: "/", label: "首頁" },
@@ -17,8 +18,8 @@ const NAV_LINKS = [
 ];
 
 interface NavbarClientProps {
-  user: { id: string; nickname: string | null } | null;
-  isAdmin: boolean;
+  user: { id: string; nickname: string | null; avatarUrl: string | null } | null;
+  admin: { role: "founder" | "admin"; title: "太祖" | "始皇" | "諸侯" } | null;
 }
 
 function isActivePath(pathname: string, href: string): boolean {
@@ -41,10 +42,11 @@ const menuItemClass = (active: boolean) =>
       : "border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white"
   }`;
 
-export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
+export default function NavbarClient({ user, admin }: NavbarClientProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const closeMenu = () => setMenuOpen(false);
+  const adminLabel = admin?.role === "founder" ? "太祖御令" : "諸侯府";
 
   // Close the mobile menu on any route change — state adjustment during
   // render (React's recommended alternative to a setState-in-effect).
@@ -76,7 +78,7 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
         </Link>
 
         {/* ── Zone 2: primary nav (centered) ──────────────── */}
-        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex">
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 xl:flex">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -89,7 +91,7 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
         </nav>
 
         {/* ── Zone 3: social / admin / user ───────────────── */}
-        <div className="hidden shrink-0 items-center gap-1 md:flex">
+        <div className="hidden shrink-0 items-center gap-1 xl:flex">
           {user && (
             <Link
               href="/friends"
@@ -100,17 +102,21 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
           )}
           {user && <NavbarMessagesLink active={isActivePath(pathname, "/messages")} />}
           {user && <NavbarNotificationsLink active={isActivePath(pathname, "/notifications")} />}
-          {isAdmin && (
+          {admin && (
             <Link
               href="/admin"
-              title="管理後台"
-              className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm transition-colors ${
+              title={adminLabel}
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-sm transition-colors ${
                 isActivePath(pathname, "/admin")
-                  ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
-                  : "border-amber-400/25 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15"
+                  ? admin.role === "founder"
+                    ? "border-amber-300/50 bg-amber-500/15 text-amber-100 shadow-[0_0_18px_-8px_rgba(251,191,36,0.8)]"
+                    : "border-orange-300/45 bg-orange-500/15 text-orange-100"
+                  : admin.role === "founder"
+                    ? "border-amber-400/25 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15"
+                    : "border-orange-400/25 bg-orange-500/10 text-orange-300 hover:bg-orange-500/15"
               }`}
             >
-              管理
+              <AdminBadge role={admin.role} title={admin.title} size="xs" />
             </Link>
           )}
           <NavbarAuthSection user={user} />
@@ -123,7 +129,7 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-menu"
           aria-label={menuOpen ? "關閉選單" : "開啟選單"}
-          className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/60 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:bg-slate-800 md:hidden"
+          className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/60 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:bg-slate-800 xl:hidden"
         >
           <svg
             viewBox="0 0 24 24"
@@ -143,7 +149,7 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
       {menuOpen && (
         <div
           id="mobile-nav-menu"
-          className="absolute inset-x-0 top-full origin-top animate-rank-in-fade border-t border-amber-100/10 bg-[#030711]/95 shadow-xl shadow-slate-950/60 backdrop-blur-xl md:hidden"
+          className="absolute inset-x-0 top-full origin-top animate-rank-in-fade border-t border-amber-100/10 bg-[#030711]/95 shadow-xl shadow-slate-950/60 backdrop-blur-xl xl:hidden"
         >
           <nav className="max-h-[calc(100vh-72px)] space-y-1 overflow-y-auto px-4 py-4">
             {NAV_LINKS.map((link) => (
@@ -179,17 +185,22 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
                 onNavigate={closeMenu}
               />
             )}
-            {isAdmin && (
+            {admin && (
               <Link
                 href="/admin"
                 onClick={closeMenu}
                 className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
                   isActivePath(pathname, "/admin")
-                    ? "border-amber-500/50 bg-amber-500/10 text-amber-200"
-                    : "border-transparent text-amber-400 hover:bg-amber-900/30 hover:text-amber-300"
+                    ? admin.role === "founder"
+                      ? "border-amber-500/50 bg-amber-500/10 text-amber-200"
+                      : "border-orange-500/50 bg-orange-500/10 text-orange-200"
+                    : admin.role === "founder"
+                      ? "border-transparent text-amber-300 hover:bg-amber-900/30 hover:text-amber-200"
+                      : "border-transparent text-orange-300 hover:bg-orange-900/30 hover:text-orange-200"
                 }`}
               >
-                管理後台
+                <span>{adminLabel}</span>
+                <AdminBadge role={admin.role} title={admin.title} size="xs" />
               </Link>
             )}
 

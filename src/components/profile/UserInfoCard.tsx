@@ -1,4 +1,5 @@
 import Avatar from "@/components/ui/Avatar";
+import AdminBadge from "@/components/admin/AdminBadge";
 import RankIcon from "@/components/brand/RankIcon";
 import RecentResultsStrip from "@/components/ui/RecentResultsStrip";
 import FriendActionButton from "@/components/friends/FriendActionButton";
@@ -19,6 +20,7 @@ import {
   getPublicModerationLabel,
 } from "@/lib/moderation-display";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 export interface UserInfoCardProps {
   id: string;
@@ -39,6 +41,7 @@ export interface UserInfoCardProps {
   friendshipState?: FriendshipState;
   friendshipRequestId?: string | null;
   moderationStatus?: PublicModerationStatus;
+  adminBadge?: PublicAdminBadge | null;
 }
 
 function StatBox({
@@ -76,6 +79,7 @@ export default function UserInfoCard({
   friendshipState,
   friendshipRequestId,
   moderationStatus = "active",
+  adminBadge,
 }: UserInfoCardProps) {
   const displayName = nickname ?? id.slice(0, 8);
   const total = wins + losses;
@@ -94,6 +98,7 @@ export default function UserInfoCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-lg font-bold text-white">{displayName}</p>
+            <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="xs" />
             {sideLabel && (
               <span className="shrink-0 rounded-full border border-slate-600 px-2 py-0.5 text-xs text-slate-400">
                 {sideLabel}

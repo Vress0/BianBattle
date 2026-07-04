@@ -31,6 +31,8 @@ import ProfileEditForm from "./ProfileEditForm";
 import AvatarUpload from "@/components/profile/AvatarUpload";
 import BioEditor from "@/components/profile/BioEditor";
 import RecentResultsStrip from "@/components/ui/RecentResultsStrip";
+import AdminBadge from "@/components/admin/AdminBadge";
+import { getAdminBadge } from "@/lib/admin-public";
 
 interface Profile {
   nickname: string | null;
@@ -85,6 +87,7 @@ export default async function ProfilePage() {
   const winRate = calcWinRate(profile.wins, profile.losses);
   const debateRankInfo = getDebateRankFromMmr(profile.debate_mmr);
   const banterRankInfo = getBanterRankFromMmr(profile.banter_mmr);
+  const adminBadge = await getAdminBadge(user.id);
 
   // Own status — best-effort (table may not exist yet)
   const { data: statusRow } = await supabase
@@ -224,7 +227,10 @@ export default async function ProfilePage() {
               />
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="serif-display text-2xl font-bold text-amber-50">{displayName}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="serif-display text-2xl font-bold text-amber-50">{displayName}</h1>
+                <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="sm" />
+              </div>
               <p className="mt-0.5 font-mono text-xs text-slate-600">
                 UID: {user.id.slice(0, 12)}…
               </p>

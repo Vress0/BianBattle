@@ -2,17 +2,21 @@
 
 import Link from "next/link";
 import RankIcon from "@/components/brand/RankIcon";
+import UserAvatar from "@/components/user/UserAvatar";
+import AdminBadge from "@/components/admin/AdminBadge";
 import { getRankFromMmr } from "@/lib/rank";
 import { getStatusIcon, getStatusBadgeClass } from "@/lib/status-display";
 import type { UserEffectiveStatus } from "@/lib/status-display";
 import type { UserMatchResultKey } from "@/lib/match-display";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
 export interface DuelPlayerInfo {
   userId: string;
   nickname: string | null;
+  avatarUrl: string | null;
   wins: number;
   losses: number;
   mmr: number;
@@ -39,6 +43,8 @@ interface CultivatorDuelStageProps {
   conRecentResults: UserMatchResultKey[];
   proModeration: PublicModerationStatus;
   conModeration: PublicModerationStatus;
+  proAdminBadge?: PublicAdminBadge | null;
+  conAdminBadge?: PublicAdminBadge | null;
   currentSide: "pro" | "con" | null;
   loggedIn: boolean;
   actionLoading: boolean;
@@ -204,6 +210,8 @@ export default function CultivatorDuelStage({
   conRecentResults,
   proModeration,
   conModeration,
+  proAdminBadge,
+  conAdminBadge,
   currentSide,
   loggedIn,
   actionLoading,
@@ -229,7 +237,8 @@ export default function CultivatorDuelStage({
     player: DuelPlayerInfo | null,
     status: UserEffectiveStatus | undefined,
     recent: UserMatchResultKey[],
-    moderation: PublicModerationStatus
+    moderation: PublicModerationStatus,
+    adminBadge: PublicAdminBadge | null | undefined
   ) => {
     const isPro = side === "pro";
     const accentText = isPro ? "text-cyan-300" : "text-amber-300";
@@ -249,11 +258,19 @@ export default function CultivatorDuelStage({
             <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${chip.cls}`}>
               {chip.text}
             </span>
+            <UserAvatar
+              avatarUrl={player.avatarUrl}
+              nickname={player.nickname}
+              size="lg"
+              side={side}
+              pulse={litSide(side) && !ended && !isBanter}
+            />
             <div className="w-full min-w-0 text-center">
               <p className="flex items-center justify-center gap-1.5">
                 <span className="serif-display truncate text-sm font-bold text-amber-50">
                   {player.nickname ?? player.userId.slice(0, 8)}
                 </span>
+                <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="xs" />
                 {status && status !== "offline" && (
                   <span className={`text-[10px] ${getStatusBadgeClass(status)}`} title={status === "in_match" ? "對局中" : "在線"}>
                     {getStatusIcon(status)}
@@ -377,7 +394,7 @@ export default function CultivatorDuelStage({
       )}
 
       <div className="relative grid grid-cols-2 items-start gap-3 md:grid-cols-[minmax(160px,220px)_minmax(0,1fr)_minmax(160px,220px)] md:gap-4">
-        {renderSeat("pro", pro, proStatus, proRecentResults, proModeration)}
+        {renderSeat("pro", pro, proStatus, proRecentResults, proModeration, proAdminBadge)}
 
         {/* Centre arena — medallion, energy clash, countdown, topic scroll */}
         <div className="order-last col-span-2 md:order-none md:col-span-1">
@@ -460,7 +477,7 @@ export default function CultivatorDuelStage({
           </div>
         </div>
 
-        {renderSeat("con", con, conStatus, conRecentResults, conModeration)}
+        {renderSeat("con", con, conStatus, conRecentResults, conModeration, conAdminBadge)}
       </div>
     </div>
   );

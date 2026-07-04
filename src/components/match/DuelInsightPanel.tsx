@@ -1,7 +1,9 @@
 "use client";
 
+import AdminBadge from "@/components/admin/AdminBadge";
 import { getPhaseLabel } from "@/lib/debate-phases";
 import { formatShortTime } from "@/lib/match-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 // 論述紀錄 + 天機評估側欄。Stats are plain message tallies (count / length /
 // last strike time) — deliberately NOT presented as AI judge scores; real
@@ -9,6 +11,8 @@ import { formatShortTime } from "@/lib/match-display";
 
 export interface InsightMessage {
   id: string;
+  user_id: string;
+  nickname: string | null;
   content: string;
   phase: string | null;
   created_at: string;
@@ -18,9 +22,10 @@ interface DuelInsightPanelProps {
   title: string;
   accent: "jade" | "ember";
   messages: InsightMessage[];
+  adminBadges?: Record<string, PublicAdminBadge>;
 }
 
-export default function DuelInsightPanel({ title, accent, messages }: DuelInsightPanelProps) {
+export default function DuelInsightPanel({ title, accent, messages, adminBadges = {} }: DuelInsightPanelProps) {
   const isJade = accent === "jade";
   const accentText = isJade ? "text-cyan-300" : "text-amber-300";
   const sealCls = isJade
@@ -47,6 +52,13 @@ export default function DuelInsightPanel({ title, accent, messages }: DuelInsigh
             return (
               <div key={m.id} className="rounded-lg border border-slate-800/80 bg-[#0a1020] px-3 py-2">
                 <p className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                  <span className="truncate text-slate-400">{m.nickname ?? m.user_id.slice(0, 8)}</span>
+                  <AdminBadge
+                    role={adminBadges[m.user_id]?.role}
+                    title={adminBadges[m.user_id]?.title}
+                    size="xs"
+                    showIcon={false}
+                  />
                   {phaseLabel && (
                     <span className={`rounded border px-1 py-px text-[9px] ${sealCls}`}>{phaseLabel}</span>
                   )}

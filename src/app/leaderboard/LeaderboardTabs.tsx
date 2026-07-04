@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { calcWinRate } from "@/lib/utils";
 import Avatar from "@/components/ui/Avatar";
+import AdminBadge from "@/components/admin/AdminBadge";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 import { getDebateRankFromMmr, getBanterRankFromMmr } from "@/lib/rank";
 import RankIcon from "@/components/brand/RankIcon";
 import { getStatusIcon, getStatusBadgeClass } from "@/lib/status-display";
@@ -27,6 +29,7 @@ export interface LeaderboardProfile {
   banter_mmr: number;
   effectiveStatus?: UserEffectiveStatus;
   moderationStatus?: PublicModerationStatus;
+  adminBadge?: PublicAdminBadge | null;
 }
 
 type TabKey = "wins" | "winRate" | "debateMmr" | "banterMmr";
@@ -147,6 +150,11 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
                   <div className="flex items-center gap-2">
                     <Avatar src={entry.avatar_url} name={name} size="sm" />
                     <span className="truncate font-medium text-white">{name}</span>
+                    <AdminBadge
+                      role={entry.adminBadge?.role}
+                      title={entry.adminBadge?.title}
+                      size="xs"
+                    />
                     {liveStatus && liveStatus !== "offline" && !entryModerated && (
                       <span
                         className={`shrink-0 text-xs ${getStatusBadgeClass(liveStatus)}`}

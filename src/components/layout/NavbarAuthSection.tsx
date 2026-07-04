@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import UserAvatar from "@/components/user/UserAvatar";
 
 interface NavbarAuthSectionProps {
-  user: { id: string; nickname?: string | null } | null;
+  user: { id: string; nickname?: string | null; avatarUrl?: string | null } | null;
   variant?: "desktop" | "mobile";
   onNavigate?: () => void;
 }
@@ -71,7 +72,10 @@ export default function NavbarAuthSection({
           onClick={onNavigate}
           className="flex items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-900/60 px-4 py-3 transition-colors hover:border-slate-500 hover:bg-slate-800"
         >
-          <span className="truncate text-sm font-semibold text-white">{displayName}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <UserAvatar avatarUrl={user.avatarUrl} nickname={displayName} size="sm" />
+            <span className="truncate text-sm font-semibold text-white">{displayName}</span>
+          </span>
           <span className="shrink-0 text-xs text-slate-500">個人資料 ›</span>
         </Link>
         <button
@@ -116,9 +120,7 @@ export default function NavbarAuthSection({
             : "border-slate-700/60 bg-slate-900/60 hover:border-amber-200/30"
         }`}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-700 text-xs font-bold text-white ring-1 ring-amber-100/25">
-          {displayName!.slice(0, 1).toUpperCase()}
-        </span>
+        <UserAvatar avatarUrl={user.avatarUrl} nickname={displayName} size="sm" />
         <span className="max-w-[120px] truncate text-sm font-medium text-slate-200">{displayName}</span>
         <svg
           viewBox="0 0 20 20"

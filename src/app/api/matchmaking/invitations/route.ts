@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { getAdminBadgesByUserIds } from "@/lib/admin-public";
 
 export const dynamic = "force-dynamic";
 
@@ -37,15 +38,20 @@ export async function GET(request: NextRequest) {
   }
 
   const inviterIds = [...new Set(invites.map((i) => i.inviter_user_id as string))];
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, nickname, wins, losses")
-    .in("id", inviterIds);
+  const [profilesResult, adminBadges] = await Promise.all([
+    admin
+      .from("profiles")
+      .select("id, nickname, avatar_url, wins, losses")
+      .in("id", inviterIds),
+    getAdminBadgesByUserIds(inviterIds),
+  ]);
+  const profiles = profilesResult.data;
 
-  const profileMap: Record<string, { nickname: string | null; wins: number; losses: number }> = {};
+  const profileMap: Record<string, { nickname: string | null; avatarUrl: string | null; wins: number; losses: number }> = {};
   for (const p of profiles ?? []) {
     profileMap[p.id as string] = {
       nickname: (p.nickname as string | null) ?? null,
+      avatarUrl: (p.avatar_url as string | null) ?? null,
       wins: (p.wins as number | null) ?? 0,
       losses: (p.losses as number | null) ?? 0,
     };
@@ -58,7 +64,10 @@ export async function GET(request: NextRequest) {
       return {
         id: i.id,
         mode: i.mode,
+        inviterUserId: i.inviter_user_id,
         inviterNickname: prof?.nickname ?? (i.inviter_user_id as string).slice(0, 8),
+        inviterAvatarUrl: prof?.avatarUrl ?? null,
+        adminBadge: adminBadges[i.inviter_user_id as string] ?? null,
         inviterMmr: i.inviter_mmr,
         inviterWins: prof?.wins ?? 0,
         inviterLosses: prof?.losses ?? 0,

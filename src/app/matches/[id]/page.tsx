@@ -9,6 +9,7 @@ import type { UserMatchResultKey } from "@/lib/match-display";
 import MatchRoom from "./MatchRoom";
 import { getPublicModerationStatus } from "@/lib/moderation-display";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
+import { getAdminBadgesByUserIds } from "@/lib/admin-public";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -78,7 +79,7 @@ export default async function MatchPage({ params }: PageProps) {
 
   const { data: rawMessages } = await supabase
     .from("match_messages")
-    .select("id, match_id, user_id, side, content, round, phase, created_at")
+    .select("id, match_id, user_id, side, content, round, phase, message_type, created_at")
     .eq("match_id", id)
     .order("created_at", { ascending: true });
 
@@ -91,7 +92,7 @@ export default async function MatchPage({ params }: PageProps) {
 
   // Expanded profile query + initial statuses + recent results + moderation (all parallel)
   const playerModIds = [proRaw?.user_id, conRaw?.user_id].filter(Boolean) as string[];
-  const [profilesResult, statusesResult, proRecentResult, conRecentResult, modResult] = await Promise.all([
+  const [profilesResult, statusesResult, proRecentResult, conRecentResult, modResult, adminBadges] = await Promise.all([
     allUserIds.length > 0
       ? supabase
           .from("profiles")
@@ -126,6 +127,7 @@ export default async function MatchPage({ params }: PageProps) {
           .select("user_id, status, banned_until")
           .in("user_id", playerModIds)
       : Promise.resolve({ data: null }),
+    getAdminBadgesByUserIds(allUserIds),
   ]);
 
   const profileMap: Record<string, ProfileData> = {};
@@ -178,8 +180,10 @@ export default async function MatchPage({ params }: PageProps) {
     content: m.content,
     round: m.round,
     phase: m.phase ?? null,
+    message_type: m.message_type ?? null,
     created_at: m.created_at,
     nickname: profileMap[m.user_id]?.nickname ?? null,
+    avatarUrl: profileMap[m.user_id]?.avatar_url ?? null,
   }));
 
   function buildPlayer(raw: typeof proRaw) {
@@ -229,6 +233,7 @@ export default async function MatchPage({ params }: PageProps) {
           proModerationStatus={proModerationStatus}
           conModerationStatus={conModerationStatus}
           initialStatuses={initialStatuses}
+          adminBadges={adminBadges}
           messages={messages}
           currentUserId={user?.id ?? null}
         />

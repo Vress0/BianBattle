@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { getAdminBadgesByUserIds, type PublicAdminBadge } from "@/lib/admin-public";
 import type { LobbyRoomEntry, LobbySlot } from "@/components/room/LobbyClient";
 
 interface LobbyData {
@@ -56,12 +57,18 @@ export async function fetchLobbyData(mode: "debate" | "banter"): Promise<LobbyDa
 
     const userIds = [...new Set((players ?? []).map((p) => p.user_id as string))];
     if (user && !userIds.includes(user.id)) userIds.push(user.id);
+    let adminBadges: Record<string, PublicAdminBadge> = {};
 
     if (userIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, nickname, avatar_url, wins, losses, debate_mmr, banter_mmr")
-        .in("id", userIds);
+      const [profilesResult, badges] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("id, nickname, avatar_url, wins, losses, debate_mmr, banter_mmr")
+          .in("id", userIds),
+        getAdminBadgesByUserIds(userIds),
+      ]);
+      adminBadges = badges;
+      const profiles = profilesResult.data;
       for (const p of profiles ?? []) {
         profileMap[p.id as string] = {
           nickname: (p.nickname as string | null) ?? null,
@@ -87,6 +94,7 @@ export async function fetchLobbyData(mode: "debate" | "banter"): Promise<LobbyDa
         mmr: (mode === "debate" ? prof?.debate_mmr : prof?.banter_mmr) ?? null,
         wins: prof?.wins ?? null,
         losses: prof?.losses ?? null,
+        adminBadge: adminBadges[p.user_id as string] ?? null,
       };
       if ((p.side as string) === "pro") playersByMatch[matchId].pro = slot;
       if ((p.side as string) === "con") playersByMatch[matchId].con = slot;

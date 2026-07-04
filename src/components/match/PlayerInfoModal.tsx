@@ -9,6 +9,7 @@ import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserEffectiveStatus, UserStatusRow } from "@/lib/status-display";
 import type { FriendshipState } from "@/lib/friends";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 interface PlayerProfile {
   id: string;
@@ -37,6 +38,7 @@ export default function PlayerInfoModal({ userId, side, viewerId, onClose }: Pro
   const [friendshipState, setFriendshipState] = useState<FriendshipState>("none");
   const [friendshipRequestId, setFriendshipRequestId] = useState<string | null>(null);
   const [moderationStatus, setModerationStatus] = useState<PublicModerationStatus>("active");
+  const [adminBadge, setAdminBadge] = useState<PublicAdminBadge | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
 
@@ -138,6 +140,15 @@ export default function PlayerInfoModal({ userId, side, viewerId, onClose }: Pro
             if (modData.moderationStatus) setModerationStatus(modData.moderationStatus);
           })
           .catch(() => {}),
+        fetch(`/api/admin/public-badges?userIds=${encodeURIComponent(userId)}`)
+          .then(async (badgeRes) => {
+            if (!badgeRes.ok) return;
+            const badgeData = (await badgeRes.json()) as {
+              badges?: Record<string, PublicAdminBadge>;
+            };
+            setAdminBadge(badgeData.badges?.[userId] ?? null);
+          })
+          .catch(() => {}),
       ]);
 
       // Fetch recent match results (latest 20 matches joined, then take top 10)
@@ -216,6 +227,7 @@ export default function PlayerInfoModal({ userId, side, viewerId, onClose }: Pro
             friendshipState={friendshipState}
             friendshipRequestId={friendshipRequestId}
             moderationStatus={moderationStatus}
+            adminBadge={adminBadge}
           />
         )}
         <div className="mt-2">

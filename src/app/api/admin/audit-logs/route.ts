@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, canManageUsers } from "@/lib/admin";
+import { requireFounder } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireAdmin();
+  const auth = await requireFounder();
   if (!auth.ok) return auth.response;
-
-  // Moderators cannot see audit logs
-  if (!canManageUsers(auth.role)) {
-    return NextResponse.json({ error: "無權限查看稽核紀錄" }, { status: 403 });
-  }
 
   const admin = createAdminClient();
 

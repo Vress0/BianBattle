@@ -13,6 +13,8 @@ import ResultPagePlayersSection, {
   type PlayerInfo,
 } from "@/components/match/ResultPagePlayersSection";
 import MatchResultPersonalPanel from "@/components/match/MatchResultPersonalPanel";
+import AdminBadge from "@/components/admin/AdminBadge";
+import { getAdminBadgesByUserIds, type PublicAdminBadge } from "@/lib/admin-public";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -129,11 +131,17 @@ export default async function MatchResultPage({ params }: PageProps) {
   }
 
   const profileMap: Record<string, ProfileRow> = {};
+  let adminBadges: Record<string, PublicAdminBadge> = {};
   if (userIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, nickname, avatar_url, bio, wins, losses, debate_mmr, banter_mmr")
-      .in("id", userIds);
+    const [profilesResult, badges] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, nickname, avatar_url, bio, wins, losses, debate_mmr, banter_mmr")
+        .in("id", userIds),
+      getAdminBadgesByUserIds(userIds),
+    ]);
+    adminBadges = badges;
+    const profiles = profilesResult.data;
     for (const p of profiles ?? []) {
       profileMap[p.id as string] = {
         id: p.id as string,
@@ -169,6 +177,7 @@ export default async function MatchResultPage({ params }: PageProps) {
       debateMmr: prof?.debate_mmr ?? 1000,
       banterMmr: prof?.banter_mmr ?? 1000,
       side: raw.side as string,
+      adminBadge: adminBadges[uid] ?? null,
     };
   }
 
@@ -344,10 +353,17 @@ export default async function MatchResultPage({ params }: PageProps) {
                   key={msg.id as string}
                   className="rounded-xl border border-slate-800 bg-slate-950/60 p-3"
                 >
-                  <p className="text-xs text-slate-500">
-                    {displayName(msg.user_id as string)} ·{" "}
-                    {(msg.side as string) === "pro" ? "正方" : "反方"} ·{" "}
-                    {formatDateTime(msg.created_at as string)}
+                  <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <span>{displayName(msg.user_id as string)}</span>
+                    <AdminBadge
+                      role={adminBadges[msg.user_id as string]?.role}
+                      title={adminBadges[msg.user_id as string]?.title}
+                      size="xs"
+                    />
+                    <span>
+                      · {(msg.side as string) === "pro" ? "正方" : "反方"} ·{" "}
+                      {formatDateTime(msg.created_at as string)}
+                    </span>
                   </p>
                   <p className="mt-1 break-words text-sm text-white">{msg.content as string}</p>
                 </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Avatar from "@/components/ui/Avatar";
+import AdminBadge from "@/components/admin/AdminBadge";
 import RecentResultsStrip from "@/components/ui/RecentResultsStrip";
 import { getDebateRankFromMmr, getBanterRankFromMmr } from "@/lib/rank";
 import type { UserMatchResultKey } from "@/lib/match-display";
@@ -14,6 +15,7 @@ import {
   getPublicModerationLabel,
 } from "@/lib/moderation-display";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
+import type { PublicAdminBadge } from "@/lib/admin-public";
 
 export interface PlayerBattleProfile {
   userId: string;
@@ -35,6 +37,7 @@ interface Props {
   isCurrentUser?: boolean;
   onViewProfile?: () => void;
   moderationStatus?: PublicModerationStatus;
+  adminBadge?: PublicAdminBadge | null;
 }
 
 const SIDE_CONFIG = {
@@ -51,6 +54,7 @@ export default function PlayerBattleCard({
   isCurrentUser,
   onViewProfile,
   moderationStatus = "active",
+  adminBadge,
 }: Props) {
   const config = SIDE_CONFIG[side];
   const name = player?.nickname ?? (player ? player.userId.slice(0, 8) : null);
@@ -84,10 +88,13 @@ export default function PlayerBattleCard({
       <Avatar src={player.avatar_url} name={name ?? "?"} size="lg" />
 
       <div className="text-center">
-        <p className="font-semibold text-white">
-          {name}
-          {isCurrentUser && <span className="ml-1.5 text-xs text-indigo-400">（你）</span>}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <p className="font-semibold text-white">
+            {name}
+            {isCurrentUser && <span className="ml-1.5 text-xs text-indigo-400">（你）</span>}
+          </p>
+          <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="xs" />
+        </div>
         {status && !isModerated(moderationStatus) && (
           <p className={`mt-0.5 text-xs ${getStatusBadgeClass(status)}`}>
             {getStatusIcon(status)} {getStatusLabel(status)}

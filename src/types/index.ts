@@ -190,6 +190,7 @@ export interface DbMatchMessage {
   content: string;
   round: number;
   phase: string | null;
+  message_type: string | null;
   created_at: string;
   nickname: string | null;
 }

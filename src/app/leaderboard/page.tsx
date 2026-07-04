@@ -4,6 +4,7 @@ import LeaderboardTabs, { type LeaderboardProfile } from "@/app/leaderboard/Lead
 import { getEffectiveUserStatus } from "@/lib/status-display";
 import type { UserStatusRow } from "@/lib/status-display";
 import { getPublicModerationStatus } from "@/lib/moderation-display";
+import { getAdminBadgesByUserIds } from "@/lib/admin-public";
 
 export default async function LeaderboardPage() {
   const supabase = await createClient();
@@ -17,6 +18,7 @@ export default async function LeaderboardPage() {
   const userIds = (rawProfiles ?? []).map((p) => p.id as string);
   const statusMap: Record<string, UserStatusRow> = {};
   const modMap: Record<string, { status: string; banned_until: string | null }> = {};
+  const adminBadges = await getAdminBadgesByUserIds(userIds);
 
   if (userIds.length > 0) {
     const [{ data: statusRows }, { data: modRows }] = await Promise.all([
@@ -50,6 +52,7 @@ export default async function LeaderboardPage() {
     banter_mmr: (p.banter_mmr as number) ?? 1000,
     effectiveStatus: getEffectiveUserStatus(statusMap[p.id as string] ?? null),
     moderationStatus: getPublicModerationStatus(modMap[p.id as string] ?? null),
+    adminBadge: adminBadges[p.id as string] ?? null,
   }));
 
   return (
