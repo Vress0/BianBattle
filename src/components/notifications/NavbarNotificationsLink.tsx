@@ -41,10 +41,10 @@ export default function NavbarNotificationsLink({
   return (
     <Link
       href="/notifications"
-      className={`relative whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${
+      className={`relative whitespace-nowrap rounded-full border px-3 py-1.5 text-sm transition-colors ${
         active
-          ? "bg-indigo-500/15 text-indigo-300"
-          : "text-slate-400 hover:bg-slate-800 hover:text-white"
+          ? "border-amber-200/30 bg-amber-100/[0.06] text-amber-50 shadow-[0_0_12px_-6px_rgba(254,243,199,0.55)]"
+          : "border-transparent text-slate-400 hover:bg-white/5 hover:text-white"
       }`}
     >
       通知

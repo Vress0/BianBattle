@@ -1,115 +1,27 @@
-import { createClient } from "@/lib/supabase/server";
-import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
-import CreateMatchForm from "@/components/room/CreateMatchForm";
-import RoomListClient, { type RoomEntry } from "@/components/room/RoomListClient";
+import LobbyClient from "@/components/room/LobbyClient";
+import { fetchLobbyData } from "@/lib/lobby-data";
 
 export default async function DebateRoomPage() {
-  const supabase = await createClient();
-  const user = await getCurrentUserSafe(supabase);
-
-  const { data: matches, error: matchesError } = await supabase
-    .from("matches")
-    .select("id, title, topic, status, winner_side, is_rated, created_at")
-    .eq("mode", "debate")
-    .order("created_at", { ascending: false })
-    .limit(50);
-
-  const matchIds = matches?.map((m) => m.id) ?? [];
-
-  interface SlotInfo {
-    name: string | null;
-    avatarUrl: string | null;
-    userId: string | null;
-  }
-  const playersByMatch: Record<string, { pro: SlotInfo; con: SlotInfo }> = {};
-
-  if (matchIds.length > 0) {
-    const { data: players } = await supabase
-      .from("match_players")
-      .select("match_id, side, user_id")
-      .in("match_id", matchIds);
-
-    const userIds = [...new Set((players ?? []).map((p) => p.user_id as string))];
-    const profileMap: Record<string, { nickname: string | null; avatar_url: string | null }> = {};
-    if (userIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, nickname, avatar_url")
-        .in("id", userIds);
-      for (const p of profiles ?? []) {
-        profileMap[p.id as string] = {
-          nickname: (p.nickname as string | null) ?? null,
-          avatar_url: (p.avatar_url as string | null) ?? null,
-        };
-      }
-    }
-
-    const empty: SlotInfo = { name: null, avatarUrl: null, userId: null };
-    for (const p of players ?? []) {
-      if (!playersByMatch[p.match_id as string]) {
-        playersByMatch[p.match_id as string] = { pro: { ...empty }, con: { ...empty } };
-      }
-      const prof = profileMap[p.user_id as string];
-      const slot: SlotInfo = {
-        name: prof?.nickname ?? (p.user_id as string).slice(0, 8),
-        avatarUrl: prof?.avatar_url ?? null,
-        userId: p.user_id as string,
-      };
-      if ((p.side as string) === "pro") playersByMatch[p.match_id as string].pro = slot;
-      if ((p.side as string) === "con") playersByMatch[p.match_id as string].con = slot;
-    }
-  }
-
-  const rooms: RoomEntry[] = (matches ?? []).map((m) => {
-    const slots = playersByMatch[m.id as string] ?? {
-      pro: { name: null, avatarUrl: null, userId: null },
-      con: { name: null, avatarUrl: null, userId: null },
-    };
-    return {
-      id: m.id as string,
-      title: m.title as string,
-      topic: (m.topic as string | null) ?? null,
-      status: m.status as string,
-      winner_side: (m.winner_side as string | null) ?? null,
-      is_rated: m.is_rated as boolean,
-      created_at: m.created_at as string,
-      proNickname: slots.pro.name,
-      proAvatarUrl: slots.pro.avatarUrl,
-      proUserId: slots.pro.userId,
-      conNickname: slots.con.name,
-      conAvatarUrl: slots.con.avatarUrl,
-      conUserId: slots.con.userId,
-      filled: (slots.pro.name ? 1 : 0) + (slots.con.name ? 1 : 0),
-    };
-  });
+  const { userId, myMmr, rooms, hadError } = await fetchLobbyData("debate");
 
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-5xl px-4 py-12">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-indigo-400">
-          DEBATE ROOM
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-6xl px-4 py-10">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300/90">
+          論道堂・DEBATE LOBBY
         </div>
-        <h1 className="text-3xl font-bold text-white md:text-4xl">辯論房</h1>
-        <p className="mt-2 text-slate-400">
-          正式回合制辯論模式。選擇正方或反方，立論、反駁、論證，考驗邏輯與表達。
+        <h1 className="serif-display text-3xl font-bold text-amber-50 md:text-4xl">辯論房</h1>
+        <div className="gold-divider mt-3 w-24" />
+        <p className="mt-3 text-slate-400">
+          正式回合制攻防，選擇立場，用邏輯與反駁打出勝負。
         </p>
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-white">
-            房間列表
-            {rooms.length > 0 && (
-              <span className="ml-2 text-sm font-normal text-slate-500">({rooms.length})</span>
-            )}
-          </h2>
-          <CreateMatchForm mode="debate" currentUserId={user?.id ?? null} />
-        </div>
-
-        {matchesError ? (
+        {hadError ? (
           <div className="mt-10 rounded-xl border border-red-900/50 bg-red-950/20 py-14 text-center">
             <p className="text-red-400">載入房間列表時發生錯誤，請稍後再試。</p>
           </div>
         ) : (
-          <RoomListClient mode="debate" rooms={rooms} />
+          <LobbyClient mode="debate" rooms={rooms} currentUserId={userId} myMmr={myMmr} />
         )}
       </div>
     </main>

@@ -65,11 +65,11 @@ export default function RecoverPage() {
 
   if (newCode) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-        <div className="w-full max-w-sm">
+      <main className="ink-mist-bg flex min-h-screen items-center justify-center bg-slate-950 px-4">
+        <div className="relative w-full max-w-sm">
           <div className="mb-6 text-center">
             <Link href="/" className="text-2xl font-bold text-white">
-              Bian<span className="text-indigo-400">Battle</span>
+              Bian<span className="text-amber-200">Battle</span>
             </Link>
           </div>
           <div className="rounded-2xl border border-yellow-700/60 bg-slate-900 p-6">
@@ -102,16 +102,16 @@ export default function RecoverPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-sm">
+    <main className="ink-mist-bg flex min-h-screen items-center justify-center bg-slate-950 px-4">
+      <div className="relative w-full max-w-sm">
         <div className="mb-8 text-center">
           <Link href="/" className="text-2xl font-bold text-white">
-            Bian<span className="text-indigo-400">Battle</span>
+            Bian<span className="text-amber-200">Battle</span>
           </Link>
-          <p className="mt-2 text-slate-400">重設密碼</p>
+          <p className="mt-2 text-slate-400">以恢復密令重設密碼</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div className="scroll-card rounded-2xl p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="mb-1.5 block text-sm text-slate-300" htmlFor="rec-username">

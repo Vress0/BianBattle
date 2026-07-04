@@ -17,19 +17,19 @@ function RealmLine({ mode }: RealmLineProps) {
     { rank: ranks[7]!, size: "xl" as const, mobileSize: "lg" as const, stage: 8 },
   ];
 
-  const border = isDebate ? "border-indigo-900/60 hover:border-indigo-700/60" : "border-amber-900/60 hover:border-amber-700/60";
-  const glow = isDebate ? "hover:shadow-indigo-900/30" : "hover:shadow-amber-900/30";
-  const accent = isDebate ? "text-indigo-400" : "text-amber-400";
-  const linkColor = isDebate ? "text-indigo-300 hover:text-indigo-200" : "text-amber-300 hover:text-amber-200";
+  const border = isDebate ? "border-cyan-900/50 hover:border-cyan-600/50" : "border-amber-900/50 hover:border-rose-600/50";
+  const glow = isDebate ? "hover:shadow-cyan-900/30" : "hover:shadow-rose-900/30";
+  const accent = isDebate ? "text-cyan-300" : "text-amber-300";
+  const linkColor = isDebate ? "text-cyan-300 hover:text-cyan-200" : "text-amber-300 hover:text-amber-200";
 
   return (
     <div
       className={`flex flex-col rounded-3xl border bg-gradient-to-b from-slate-900 to-slate-950 p-6 shadow-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl ${border} ${glow}`}
     >
-      <p className={`text-xs font-semibold uppercase tracking-widest ${accent}`}>
+      <p className={`text-xs font-semibold uppercase tracking-[0.25em] ${accent}`}>
         {isDebate ? "DEBATE REALM" : "BANTER REALM"}
       </p>
-      <h3 className="mt-1 text-xl font-bold text-white">{isDebate ? "論道境界" : "修嘴境界"}</h3>
+      <h3 className="serif-display mt-1 text-xl font-bold text-amber-50">{isDebate ? "論道境界" : "修嘴境界"}</h3>
       <p className="mt-1 text-sm text-slate-400">
         {isDebate ? "以邏輯與論證修行，步步登仙。" : "以反應與幽默修煉，渡劫飛升。"}
       </p>

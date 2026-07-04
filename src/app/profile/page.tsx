@@ -209,10 +209,11 @@ export default async function ProfilePage() {
   const recentResults: UserMatchResultKey[] = recentMatches.map((m) => m.resultKey);
 
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-4xl px-4 py-12">
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-4xl px-4 py-12">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">修士名帖・PROFILE</div>
         {/* 玩家資訊卡 */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <section className="scroll-card rounded-2xl p-6">
           <div className="flex flex-col items-start gap-5 sm:flex-row">
             {/* Avatar */}
             <div className="shrink-0">
@@ -223,7 +224,7 @@ export default async function ProfilePage() {
               />
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-bold text-white">{displayName}</h1>
+              <h1 className="serif-display text-2xl font-bold text-amber-50">{displayName}</h1>
               <p className="mt-0.5 font-mono text-xs text-slate-600">
                 UID: {user.id.slice(0, 12)}…
               </p>

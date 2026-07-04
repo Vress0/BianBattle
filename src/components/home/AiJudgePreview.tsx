@@ -12,8 +12,8 @@ export default function AiJudgePreview() {
     <div className="grid items-center gap-10 lg:grid-cols-2">
       {/* Copy */}
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-violet-400">AI COACH</p>
-        <h2 className="mt-2 text-2xl font-bold leading-snug text-white md:text-3xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">天機閣・AI COACH</p>
+        <h2 className="serif-display mt-2 text-2xl font-bold leading-snug text-amber-50 md:text-3xl">
           AI 不替你吵，但會幫你看懂勝負
         </h2>
         <p className="mt-4 leading-relaxed text-slate-400">
@@ -36,13 +36,13 @@ export default function AiJudgePreview() {
         <div aria-hidden className="pointer-events-none absolute -inset-4">
           <div className="absolute right-4 top-0 h-32 w-32 rounded-full bg-violet-600/20 blur-3xl" />
         </div>
-        <div className="relative rounded-3xl border border-slate-700/70 bg-slate-900/80 p-6 shadow-2xl shadow-violet-950/30 backdrop-blur">
+        <div className="scroll-card relative rounded-3xl p-6 shadow-2xl shadow-violet-950/30 backdrop-blur">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-800 text-lg">⚖️</span>
-              <p className="font-bold text-white">AI Judge</p>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100/15 bg-slate-800 text-lg">⚖️</span>
+              <p className="serif-display font-bold text-amber-50">天機判詞</p>
             </div>
-            <span className="rounded-full border border-violet-700/60 bg-violet-950/40 px-2.5 py-1 text-[11px] font-semibold text-violet-300">
+            <span className="talisman-badge rounded-full px-2.5 py-1 text-[11px] font-semibold">
               賽後分析
             </span>
           </div>

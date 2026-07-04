@@ -53,13 +53,14 @@ export default async function LeaderboardPage() {
   }));
 
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-4xl px-4 py-12">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-yellow-400">
-          LEADERBOARD
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-4xl px-4 py-12">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">
+          宗門金榜・LEADERBOARD
         </div>
-        <h1 className="text-3xl font-bold text-white md:text-4xl">排行榜</h1>
-        <p className="mt-2 text-slate-400">全平台玩家對戰數據排名。</p>
+        <h1 className="serif-display text-3xl font-bold text-amber-50 md:text-4xl">排行榜</h1>
+        <div className="gold-divider mt-3 w-24" />
+        <p className="mt-3 text-slate-400">全平台修士論戰數據排名。</p>
 
         <div className="mt-10">
           {error ? (

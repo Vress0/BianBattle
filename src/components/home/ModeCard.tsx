@@ -20,23 +20,24 @@ export default function ModeCard({
 }: ModeCardProps) {
   const isDebate = type === "debate";
 
-  const accentColor = isDebate ? "text-indigo-400" : "text-amber-400";
+  // 論道 = 青玉劍氣 (cyan/jade), 修嘴 = 朱砂火符 (amber/cinnabar)
+  const accentColor = isDebate ? "text-cyan-300" : "text-amber-300";
   const borderColor = isDebate
-    ? "border-indigo-900/60 hover:border-indigo-600/60"
-    : "border-amber-900/60 hover:border-amber-600/60";
+    ? "border-cyan-900/50 hover:border-cyan-500/40"
+    : "border-amber-900/50 hover:border-rose-500/40";
   const gradientBg = isDebate
-    ? "from-indigo-950/50 to-slate-900"
-    : "from-amber-950/50 to-slate-900";
+    ? "from-cyan-950/40 to-[#050b18]"
+    : "from-amber-950/40 to-[#0d0710]";
   const hoverGlow = isDebate
-    ? "hover:shadow-2xl hover:shadow-indigo-900/40"
-    : "hover:shadow-2xl hover:shadow-amber-900/40";
-  const orb = isDebate ? "bg-indigo-600/20" : "bg-amber-500/15";
+    ? "hover:shadow-2xl hover:shadow-cyan-900/40"
+    : "hover:shadow-2xl hover:shadow-rose-900/40";
+  const orb = isDebate ? "bg-cyan-500/15" : "bg-amber-500/15";
   const buttonClass = isDebate
-    ? "bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/50"
-    : "bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/50";
+    ? "bg-gradient-to-r from-cyan-600 to-indigo-600 hover:brightness-110 text-white shadow-lg shadow-cyan-950/50"
+    : "bg-gradient-to-r from-amber-600 to-rose-700 hover:brightness-110 text-amber-50 shadow-lg shadow-rose-950/50";
   const tagClass = isDebate
-    ? "border-indigo-800/60 bg-indigo-950/40 text-indigo-300"
-    : "border-amber-800/60 bg-amber-950/40 text-amber-300";
+    ? "border-cyan-800/50 bg-cyan-950/40 text-cyan-200"
+    : "border-amber-800/50 bg-amber-950/40 text-amber-200";
 
   return (
     <div
@@ -49,10 +50,10 @@ export default function ModeCard({
       />
 
       <div className="relative">
-        <div className={`mb-1 text-xs font-semibold uppercase tracking-widest ${accentColor}`}>
-          {isDebate ? "DEBATE ROOM" : "BANTER ROOM"}
+        <div className={`mb-1 text-xs font-semibold uppercase tracking-[0.25em] ${accentColor}`}>
+          {isDebate ? "DEBATE・論道堂" : "BANTER・修嘴場"}
         </div>
-        <h3 className="text-2xl font-bold text-white sm:text-3xl">{title}</h3>
+        <h3 className="serif-display text-2xl font-bold text-amber-50 sm:text-3xl">{title}</h3>
         <p className="mt-3 leading-relaxed text-slate-400">{description}</p>
 
         <div className="mt-5 flex flex-wrap gap-2">

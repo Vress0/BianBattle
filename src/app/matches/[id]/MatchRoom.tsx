@@ -8,7 +8,9 @@ import type { DbMatch, DbMatchMessage, DbMatchTypingStatus } from "@/types";
 import TypingIndicator from "@/components/match/TypingIndicator";
 import SpeechInputButton from "@/components/match/SpeechInputButton";
 import PlayerInfoModal from "@/components/match/PlayerInfoModal";
-import PlayerBattleCard, { type PlayerBattleProfile } from "@/components/match/PlayerBattleCard";
+import CultivatorDuelStage from "@/components/match/CultivatorDuelStage";
+import DuelActionSeals, { DUEL_ACTION_PLACEHOLDERS, type DuelActionKey } from "@/components/match/DuelActionSeals";
+import DuelInsightPanel from "@/components/match/DuelInsightPanel";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
 import { useUserStatusRealtime, type StatusMap } from "@/hooks/useUserStatusRealtime";
 import { GRACE_PERIOD_SECONDS } from "@/lib/match-rules";
@@ -88,10 +90,6 @@ const PHASE_TICK_MS = 250;
 
 const fmtTime = formatShortTime;
 
-function playerName(p: { user_id: string; nickname: string | null } | null): string {
-  if (!p) return "（空缺）";
-  return p.nickname ?? p.user_id.slice(0, 8);
-}
 
 function endedBannerText(
   status: string,
@@ -103,19 +101,19 @@ function endedBannerText(
   const loser = winnerSide === "pro" ? "反方" : winnerSide === "con" ? "正方" : null;
   switch (endedReason) {
     case "debate_finished":
-      return "辯論已結束，等待 AI 裁判或結果結算。";
+      return "辯論已收卷，等待天機裁決。";
     case "grace_surrender":
       return "比賽已取消：開局 15 秒內認輸，不計入戰績";
     case "grace_leave":
       return "比賽已取消：開局 15 秒內離開，不計入戰績";
     case "surrender":
-      return winner && loser ? `比賽已結束：${winner}獲勝（${loser}認輸）` : "比賽已結束";
+      return winner && loser ? `戰局已定：${winner}獲勝（${loser}認輸）。` : "戰局已定，對手認輸。";
     case "timeout":
-      return winner && loser ? `比賽已結束：${winner}獲勝（${loser}超時棄賽）` : "比賽已結束";
+      return winner && loser ? `${loser}逾時未歸，判定棄戰：${winner}獲勝。` : "對手逾時未歸，判定棄戰。";
     case "cancelled":
-      return "比賽已取消";
+      return "戰帖已撤。";
     default:
-      return status === "cancelled" ? "比賽已取消" : "比賽已結束";
+      return status === "cancelled" ? "戰帖已撤。" : "戰局已收卷。";
   }
 }
 
@@ -137,6 +135,8 @@ export default function MatchRoom({
 
   // Message input
   const [content, setContent] = useState("");
+  // 行動印章 — local visual categorisation; only swaps the placeholder
+  const [selectedAction, setSelectedAction] = useState<DuelActionKey>("argument");
   const [interimTranscript, setInterimTranscript] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -210,32 +210,6 @@ export default function MatchRoom({
   const playerIds = [proPlayer?.user_id, conPlayer?.user_id].filter(Boolean) as string[];
   const statusMap = useUserStatusRealtime(playerIds, initialStatuses);
 
-  // Profiles for PlayerBattleCard
-  const proProfile: PlayerBattleProfile | null = proPlayer
-    ? {
-        userId: proPlayer.user_id,
-        nickname: proPlayer.nickname,
-        avatar_url: proPlayer.avatar_url,
-        bio: proPlayer.bio,
-        wins: proPlayer.wins,
-        losses: proPlayer.losses,
-        debate_mmr: proPlayer.debate_mmr,
-        banter_mmr: proPlayer.banter_mmr,
-      }
-    : null;
-
-  const conProfile: PlayerBattleProfile | null = conPlayer
-    ? {
-        userId: conPlayer.user_id,
-        nickname: conPlayer.nickname,
-        avatar_url: conPlayer.avatar_url,
-        bio: conPlayer.bio,
-        wins: conPlayer.wins,
-        losses: conPlayer.losses,
-        debate_mmr: conPlayer.debate_mmr,
-        banter_mmr: conPlayer.banter_mmr,
-      }
-    : null;
 
   // ─── Speech helpers ─────────────────────────────────────────────────────────
 
@@ -587,16 +561,42 @@ export default function MatchRoom({
   const showInputForm = isActive && isParticipant;
 
   const inputPlaceholder = !isDebate
-    ? "輸入你的論點…"
+    ? DUEL_ACTION_PLACEHOLDERS[selectedAction]
     : phaseExpired
       ? "回合切換中…"
       : !isMyTurn
-        ? "等待對手發言中"
+        ? "等待對手出招中"
         : debateSecondsLeft !== null && debateSecondsLeft <= 5
           ? "最後幾秒，請盡快送出"
           : debateSecondsLeft !== null && debateSecondsLeft <= 10
             ? "剩餘時間不多，請準備收尾"
-            : "輪到你發言，輸入你的論點";
+            : DUEL_ACTION_PLACEHOLDERS[selectedAction];
+
+  // ─── Duel stage props ────────────────────────────────────────────────────
+  const stageMode = (match.mode === "banter" ? "banter" : "debate") as "debate" | "banter";
+  const buildDuelPlayer = (p: PlayerInfo | null) =>
+    p
+      ? {
+          userId: p.user_id,
+          nickname: p.nickname,
+          wins: p.wins,
+          losses: p.losses,
+          mmr: stageMode === "debate" ? p.debate_mmr : p.banter_mmr,
+          disconnected: !!p.disconnected_at && !isEnded,
+        }
+      : null;
+  const duelPro = buildDuelPlayer(proPlayer);
+  const duelCon = buildDuelPlayer(conPlayer);
+  const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+  // 左右論述側欄 — participant: mine vs opponent; spectator: pro vs con
+  const leftLogSide = currentSide ?? "pro";
+  const rightLogSide = leftLogSide === "pro" ? "con" : "pro";
+  const leftLogMsgs = messages.filter((m) => m.side === leftLogSide);
+  const rightLogMsgs = messages.filter((m) => m.side === rightLogSide);
+  const leftLogTitle = isParticipant ? "我的論述" : "正方論述";
+  const rightLogTitle = isParticipant ? "對方論述" : "反方論述";
+  const stageUrgent = isDebate && isActive && debateSecondsLeft !== null && debateSecondsLeft <= 10;
+  const stagePhaseLabel = isDebate && isActive ? getPhaseLabel(match.current_phase) : null;
 
   return (
     <div>
@@ -647,7 +647,7 @@ export default function MatchRoom({
             <button
               onClick={handleSurrender}
               disabled={actionLoading}
-              className="rounded-lg border border-red-800/60 px-3 py-1 text-xs text-red-400 transition-colors hover:bg-red-900/30 disabled:opacity-50"
+              className="cinnabar-seal rounded-lg px-3 py-1 text-xs transition-colors disabled:opacity-50"
             >
               認輸
             </button>
@@ -656,10 +656,10 @@ export default function MatchRoom({
       </div>
 
       {/* Header card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <div className="scroll-card rounded-2xl p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold text-white">{match.title}</h1>
+            <h1 className="serif-display text-xl font-bold text-amber-50">{match.title}</h1>
             {match.topic ? (
               <>
                 <p className="mt-1 text-sm text-slate-400">辯題：{match.topic}</p>
@@ -717,14 +717,14 @@ export default function MatchRoom({
         <div
           className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium ${
             match.is_rated
-              ? "border border-indigo-800/50 bg-indigo-950/40 text-indigo-300"
+              ? "border border-amber-200/25 bg-amber-100/[0.05] text-amber-100"
               : "border border-slate-700/50 bg-slate-900/60 text-slate-400"
           }`}
         >
           <span>{bannerText}</span>
           <button
             onClick={() => router.push(`/matches/${match.id}/result`)}
-            className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+            className="shrink-0 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:brightness-110"
           >
             查看比賽結果
           </button>
@@ -755,44 +755,32 @@ export default function MatchRoom({
         </div>
       )}
 
-      {/* VS Player Info Section */}
-      <div className="mt-4 flex flex-col items-stretch gap-3 md:flex-row md:items-start">
-        <div className="min-w-0 flex-1">
-          <PlayerBattleCard
-            side="pro"
-            mode={match.mode as "debate" | "banter"}
-            player={proProfile}
-            status={proPlayer ? statusMap[proPlayer.user_id] : undefined}
-            recentResults={proRecentResults}
-            isCurrentUser={currentSide === "pro"}
-            onViewProfile={
-              proPlayer
-                ? () => setPlayerInfoModal({ userId: proPlayer.user_id, side: "pro" })
-                : undefined
-            }
-            moderationStatus={proModerationStatus}
-          />
-        </div>
-        <div className="flex shrink-0 items-center justify-center py-2 md:py-8">
-          <span className="text-2xl font-black text-slate-600">VS</span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <PlayerBattleCard
-            side="con"
-            mode={match.mode as "debate" | "banter"}
-            player={conProfile}
-            status={conPlayer ? statusMap[conPlayer.user_id] : undefined}
-            recentResults={conRecentResults}
-            isCurrentUser={currentSide === "con"}
-            onViewProfile={
-              conPlayer
-                ? () => setPlayerInfoModal({ userId: conPlayer.user_id, side: "con" })
-                : undefined
-            }
-            moderationStatus={conModerationStatus}
-          />
-        </div>
-      </div>
+      {/* Cultivator duel stage — 修仙者對決舞台 */}
+      <CultivatorDuelStage
+        mode={stageMode}
+        matchStatus={match.status}
+        topic={match.topic}
+        title={match.title}
+        phaseLabel={stagePhaseLabel}
+        currentTurnSide={match.current_turn_side}
+        urgent={stageUrgent}
+        secondsLeft={isDebate && isActive ? debateSecondsLeft : null}
+        roundText={isDebate && isActive ? `第 ${match.phase_index + 1} 回合` : null}
+        pro={duelPro}
+        con={duelCon}
+        proStatus={proPlayer ? statusMap[proPlayer.user_id] : undefined}
+        conStatus={conPlayer ? statusMap[conPlayer.user_id] : undefined}
+        proRecentResults={proRecentResults}
+        conRecentResults={conRecentResults}
+        proModeration={proModerationStatus}
+        conModeration={conModerationStatus}
+        currentSide={currentSide as "pro" | "con" | null}
+        loggedIn={!!currentUserId}
+        actionLoading={actionLoading}
+        onJoin={handleJoin}
+        onViewProfile={(userId, side) => setPlayerInfoModal({ userId, side })}
+        lastStrike={lastMsg ? { side: lastMsg.side, key: lastMsg.id } : null}
+      />
 
       {/* Debate timer panel */}
       {isDebate && isActive && (
@@ -810,55 +798,30 @@ export default function MatchRoom({
         </div>
       )}
 
-      {/* Main 3-column layout */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-4">
-        {/* Pro side */}
-        <div className="rounded-xl border border-indigo-900/60 bg-slate-900 p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-indigo-400">
-            ⚖️ 正方
-          </p>
-          {proPlayer ? (
-            <>
-              <p className="font-semibold text-white">{playerName(proPlayer)}</p>
-              {proPlayer.disconnected_at && !isEnded && (
-                <p className="mt-1 text-xs text-orange-400">已離線</p>
-              )}
-              <button
-                onClick={() => setPlayerInfoModal({ userId: proPlayer.user_id, side: "pro" })}
-                className="mt-1 text-xs text-slate-500 transition-colors hover:text-indigo-400"
-              >
-                查看資訊
-              </button>
-            </>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-slate-500">（空缺）</p>
-              {isWaiting && !isParticipant && currentUserId && (
-                <button
-                  onClick={() => handleJoin("pro")}
-                  disabled={actionLoading}
-                  className="w-full rounded-lg bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-600 disabled:opacity-50"
-                >
-                  加入正方
-                </button>
-              )}
-              {isWaiting && !currentUserId && (
-                <Link href="/auth/login" className="block text-center text-xs text-indigo-400 hover:underline">
-                  登入後加入
-                </Link>
-              )}
-            </div>
-          )}
-          {currentSide === "pro" && <p className="mt-2 text-xs text-indigo-400">（你）</p>}
-        </div>
+      {/* 行動印章 — 論點 / 反駁 / 追問 / 破綻 */}
+      {isActive && (
+        <DuelActionSeals
+          selected={selectedAction}
+          onSelect={setSelectedAction}
+          enabled={canSpeakNow}
+        />
+      )}
 
-        {/* Messages + input */}
-        <div className="flex flex-col gap-2 lg:col-span-2">
+      {/* Messages + insight side panels */}
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,250px)_minmax(0,1fr)_minmax(0,250px)]">
+        <DuelInsightPanel
+          title={leftLogTitle}
+          accent={leftLogSide === "pro" ? "jade" : "ember"}
+          messages={leftLogMsgs}
+        />
+
+      {/* Messages + input — 論戰書簡 */}
+      <div className="flex min-w-0 flex-col gap-2">
           {/* Messages list */}
-          <div className="h-80 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="h-80 overflow-y-auto rounded-xl border border-amber-100/10 bg-[#0a1020] p-4 sm:h-96">
             {messages.length === 0 ? (
               <p className="text-center text-sm text-slate-500">
-                {isActive ? "對戰開始！雙方都可以發言了。" : "等待雙方就位後即可開始對戰。"}
+                {isActive ? "論戰開啟！雙方皆可出招。" : "靜候雙方入席，戰帖即啟。"}
               </p>
             ) : (
               <div className="space-y-3">
@@ -876,12 +839,14 @@ export default function MatchRoom({
                     >
                       <div
                         className={`max-w-[80%] rounded-2xl px-3 py-2 ${
-                          isOwn ? "bg-indigo-700/70" : "border border-slate-700 bg-slate-800"
-                        }`}
+                          msg.side === "pro"
+                            ? "border border-cyan-400/20 bg-gradient-to-br from-cyan-950/55 to-[#0a1526]"
+                            : "border border-amber-300/20 bg-gradient-to-br from-amber-950/40 to-[#160e0c]"
+                        }${isOwn ? " ring-1 ring-amber-100/15" : ""}${lastMsg && lastMsg.id === msg.id ? " duel-bubble-flash" : ""}`}
                       >
                         <p className={`mb-1 text-xs text-slate-400 ${alignRight ? "text-right" : "text-left"}`}>
                           {senderName} · {sideLabel} · {fmtTime(msg.created_at)}
-                          {phaseLabel && <span className="text-slate-500"> · {phaseLabel}</span>}
+                          {phaseLabel && <span className="text-amber-200/60"> · 「{phaseLabel}」</span>}
                         </p>
                         <p className="break-words text-sm text-white">{msg.content}</p>
                       </div>
@@ -915,7 +880,7 @@ export default function MatchRoom({
                   maxLength={500}
                   required
                   disabled={!canSpeakNow || actionLoading}
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex-1 rounded-lg border border-amber-100/15 bg-[#0d1424] px-3 py-2 text-sm text-amber-50 placeholder-slate-500 outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 <SpeechInputButton
                   onAppendTranscript={appendTranscript}
@@ -925,7 +890,7 @@ export default function MatchRoom({
                 <button
                   type="submit"
                   disabled={actionLoading || !content.trim() || !canSpeakNow}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                  className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:brightness-110 disabled:opacity-50"
                 >
                   發送
                 </button>
@@ -935,56 +900,22 @@ export default function MatchRoom({
               )}
             </form>
           ) : isWaiting && isParticipant ? (
-            <p className="text-center text-sm text-slate-500">等待對手加入後即可開始發言…</p>
+            <p className="text-center text-sm text-slate-500">對手尚未入席，靜候開戰…</p>
           ) : isActive && !isParticipant ? (
-            <p className="text-center text-sm text-slate-500">你是觀戰者，無法發言。</p>
+            <p className="text-center text-sm text-slate-500">觀戰中——道友只可旁聽，不可插言。</p>
           ) : !isParticipant && !currentUserId ? (
             <p className="text-center text-sm text-slate-500">
               <Link href="/auth/login" className="text-indigo-400 hover:underline">登入</Link>
-              {" "}後加入正方或反方即可發言。
+              {" "}後入席即可發言。
             </p>
           ) : null}
-        </div>
+      </div>
 
-        {/* Con side */}
-        <div className="rounded-xl border border-slate-700/60 bg-slate-900 p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-400">
-            🛡️ 反方
-          </p>
-          {conPlayer ? (
-            <>
-              <p className="font-semibold text-white">{playerName(conPlayer)}</p>
-              {conPlayer.disconnected_at && !isEnded && (
-                <p className="mt-1 text-xs text-orange-400">已離線</p>
-              )}
-              <button
-                onClick={() => setPlayerInfoModal({ userId: conPlayer.user_id, side: "con" })}
-                className="mt-1 text-xs text-slate-500 transition-colors hover:text-slate-400"
-              >
-                查看資訊
-              </button>
-            </>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-slate-500">（空缺）</p>
-              {isWaiting && !isParticipant && currentUserId && (
-                <button
-                  onClick={() => handleJoin("con")}
-                  disabled={actionLoading}
-                  className="w-full rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-slate-600 disabled:opacity-50"
-                >
-                  加入反方
-                </button>
-              )}
-              {isWaiting && !currentUserId && (
-                <Link href="/auth/login" className="block text-center text-xs text-indigo-400 hover:underline">
-                  登入後加入
-                </Link>
-              )}
-            </div>
-          )}
-          {currentSide === "con" && <p className="mt-2 text-xs text-slate-400">（你）</p>}
-        </div>
+        <DuelInsightPanel
+          title={rightLogTitle}
+          accent={rightLogSide === "pro" ? "jade" : "ember"}
+          messages={rightLogMsgs}
+        />
       </div>
     </div>
   );

@@ -57,7 +57,7 @@ function reminderText(urgency: Urgency, isMyTurn: boolean, isPlayer: boolean, tu
 
 const PANEL_CLASS: Record<Urgency, string> = {
   loading: "border-slate-700/60",
-  normal:  "border-indigo-800/60",
+  normal:  "border-cyan-800/40",
   warn30:  "border-amber-700/60 shadow-lg shadow-amber-900/20",
   warn10:  "border-orange-600/60 shadow-lg shadow-orange-900/30",
   final5:  "border-red-600/70 shadow-xl shadow-red-900/40",
@@ -66,7 +66,7 @@ const PANEL_CLASS: Record<Urgency, string> = {
 
 const TIMER_CLASS: Record<Urgency, string> = {
   loading: "text-slate-500",
-  normal:  "text-indigo-300",
+  normal:  "text-cyan-200",
   warn30:  "text-amber-300",
   warn10:  "scale-110 text-orange-300 drop-shadow-[0_0_10px_rgba(251,146,60,0.5)]",
   final5:  "scale-125 animate-pulse text-red-400 drop-shadow-[0_0_12px_rgba(248,113,113,0.6)]",
@@ -98,18 +98,18 @@ export default function DebateTimerPanel({
 
   return (
     <div
-      className={`rounded-2xl border bg-slate-900 p-4 transition-colors duration-300 sm:p-5 ${PANEL_CLASS[urgency]}`}
+      className={`rounded-2xl border bg-[#0a1020] p-4 transition-colors duration-300 sm:p-5 ${PANEL_CLASS[urgency]}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         {/* Phase + turn */}
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
-            第 {Math.min(phaseIndex + 1, totalPhases)} / {totalPhases} 階段
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-200/70">
+            香篆倒數・第 {Math.min(phaseIndex + 1, totalPhases)} / {totalPhases} 階段
           </p>
-          <p className="mt-1 text-lg font-bold text-white">{phaseLabel}</p>
+          <p className="serif-display mt-1 text-lg font-bold text-amber-50">「{phaseLabel}」</p>
           <p
             className={`mt-0.5 text-sm font-medium ${
-              currentTurnSide === "pro" ? "text-indigo-400" : "text-amber-400"
+              currentTurnSide === "pro" ? "text-cyan-300" : "text-amber-300"
             }`}
           >
             輪到{turnLabel}
@@ -139,6 +139,11 @@ export default function DebateTimerPanel({
           >
             {urgency === "expired" && isAdvancing ? "時間到，切換回合中…" : reminder}
           </p>
+          {urgency === "expired" && (
+            <span className="cinnabar-seal mt-1 inline-block -rotate-3 rounded px-2 py-0.5 text-[10px] font-bold">
+              時間到
+            </span>
+          )}
         </div>
       </div>
 
@@ -152,7 +157,7 @@ export default function DebateTimerPanel({
                 ? "bg-orange-500"
                 : urgency === "warn30"
                   ? "bg-amber-500"
-                  : "bg-indigo-500"
+                  : "bg-gradient-to-r from-cyan-500 to-indigo-500"
           }`}
           style={{ width: `${progressPct}%` }}
         />
@@ -166,12 +171,12 @@ export default function DebateTimerPanel({
           return (
             <div key={p.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
               <span
-                className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
+                className={`h-3 w-3 rotate-45 rounded-[3px] border transition-all duration-300 ${
                   current
-                    ? `scale-125 ${p.side === "pro" ? "bg-indigo-400" : "bg-amber-400"} shadow-[0_0_8px_rgba(129,140,248,0.7)]`
+                    ? `scale-110 ${p.side === "pro" ? "border-cyan-300 bg-cyan-400/30" : "border-amber-300 bg-amber-400/30"} shadow-[0_0_8px_rgba(254,243,199,0.55)]`
                     : done
-                      ? "bg-slate-500"
-                      : "bg-slate-700"
+                      ? "border-amber-200/40 bg-amber-200/15"
+                      : "border-slate-700 bg-transparent"
                 }`}
               />
               <span

@@ -134,7 +134,7 @@ export default function RankedPageClient() {
           onClick={() => switchMode("debate")}
           className={`flex items-center gap-2 rounded-xl px-6 py-3 text-base font-semibold transition-all duration-200 ${
             activeMode === "debate"
-              ? "bg-indigo-600 text-white shadow-lg shadow-indigo-500/30"
+              ? "bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-900/40"
               : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
           }`}
         >
@@ -144,7 +144,7 @@ export default function RankedPageClient() {
           onClick={() => switchMode("banter")}
           className={`flex items-center gap-2 rounded-xl px-6 py-3 text-base font-semibold transition-all duration-200 ${
             activeMode === "banter"
-              ? "bg-amber-600 text-white shadow-lg shadow-amber-500/30"
+              ? "bg-gradient-to-r from-amber-600 to-rose-700 text-amber-50 shadow-lg shadow-rose-900/40"
               : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
           }`}
         >
@@ -214,11 +214,20 @@ export default function RankedPageClient() {
           }}
           className="relative h-[450px] overflow-hidden sm:h-[500px] md:h-[420px] lg:h-[450px] [perspective:1400px]"
         >
-          {/* Ambient glow behind the ring */}
+          {/* Ambient glow + slow-turning gold formation rings behind the ring */}
           <div
             className={`absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl md:h-96 md:w-96 ${
-              activeMode === "debate" ? "bg-indigo-500/15" : "bg-amber-500/15"
+              activeMode === "debate" ? "bg-cyan-500/12" : "bg-amber-500/12"
             }`}
+          />
+          <div
+            aria-hidden
+            className="absolute left-1/2 top-1/2 h-72 w-72 animate-array-spin rounded-full border border-amber-100/10 md:h-[26rem] md:w-[26rem]"
+          />
+          <div
+            aria-hidden
+            className="absolute left-1/2 top-1/2 h-56 w-56 rounded-full border border-dashed border-amber-100/[0.07] md:h-80 md:w-80"
+            style={{ transform: "translate(-50%, -50%)" }}
           />
           {ranks.map((r, i) => {
             const offset = i - selectedIdx;
@@ -288,7 +297,7 @@ export default function RankedPageClient() {
 
       {/* ── Personal rank cards ───────────────────────────── */}
       <section>
-        <h2 className="mb-4 text-lg font-semibold text-white">目前境界</h2>
+        <h2 className="serif-display mb-4 text-lg font-semibold text-amber-50">目前境界</h2>
         <div className="grid gap-5 md:grid-cols-2">
           <PersonalRankCard
             rankInfo={debateRankInfo}
@@ -309,7 +318,7 @@ export default function RankedPageClient() {
 
       {/* ── Rules ─────────────────────────────────────────── */}
       <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <h2 className="mb-4 font-semibold text-white">排位規則</h2>
+        <h2 className="serif-display mb-4 font-semibold text-amber-50">排位規則</h2>
         <ul className="space-y-2 text-sm text-slate-400">
           {[
             "勝利獲得 MMR，敗場扣除 MMR，差距越大增減幅越明顯",
@@ -329,13 +338,13 @@ export default function RankedPageClient() {
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link
           href="/rooms/debate"
-          className="flex-1 rounded-xl bg-indigo-600 py-3 text-center font-semibold text-white transition-colors hover:bg-indigo-500"
+          className="flex-1 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 py-3 text-center font-semibold text-white transition-all hover:brightness-110"
         >
           開始論道排位
         </Link>
         <Link
           href="/rooms/banter"
-          className="flex-1 rounded-xl bg-amber-500 py-3 text-center font-semibold text-slate-950 transition-colors hover:bg-amber-400"
+          className="flex-1 rounded-xl bg-gradient-to-r from-amber-600 to-rose-700 py-3 text-center font-semibold text-amber-50 transition-all hover:brightness-110"
         >
           開始唇槍舌戰排位
         </Link>
@@ -446,12 +455,12 @@ interface PersonalRankCardProps {
 }
 
 function PersonalRankCard({ rankInfo, mmr, progress, toNext, color }: PersonalRankCardProps) {
-  const border = color === "indigo" ? "border-indigo-800/60" : "border-amber-800/60";
-  const accent = color === "indigo" ? "text-indigo-400" : "text-amber-400";
-  const glow = color === "indigo" ? "shadow-lg shadow-indigo-950/40" : "shadow-lg shadow-amber-950/40";
+  const border = color === "indigo" ? "border-cyan-900/50" : "border-amber-900/50";
+  const accent = color === "indigo" ? "text-cyan-300" : "text-amber-300";
+  const glow = color === "indigo" ? "shadow-lg shadow-cyan-950/40" : "shadow-lg shadow-rose-950/40";
   const bar =
     color === "indigo"
-      ? "bg-gradient-to-r from-indigo-500 to-violet-400"
+      ? "bg-gradient-to-r from-cyan-500 to-indigo-400"
       : "bg-gradient-to-r from-amber-500 to-yellow-400";
 
   return (

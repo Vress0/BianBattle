@@ -121,11 +121,11 @@ export default function LoginPage() {
   // Post-registration: show recovery code
   if (recoveryCode) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-        <div className="w-full max-w-sm">
+      <main className="ink-mist-bg flex min-h-screen items-center justify-center bg-slate-950 px-4">
+        <div className="relative w-full max-w-sm">
           <div className="mb-6 text-center">
             <Link href="/" className="text-2xl font-bold text-white">
-              Bian<span className="text-indigo-400">Battle</span>
+              Bian<span className="text-amber-200">Battle</span>
             </Link>
           </div>
           <div className="rounded-2xl border border-yellow-700/60 bg-slate-900 p-6">
@@ -161,18 +161,18 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-sm">
+    <main className="ink-mist-bg flex min-h-screen items-center justify-center bg-slate-950 px-4">
+      <div className="relative w-full max-w-sm">
         <div className="mb-8 text-center">
           <Link href="/" className="text-2xl font-bold text-white">
-            Bian<span className="text-indigo-400">Battle</span>
+            Bian<span className="text-amber-200">Battle</span>
           </Link>
           <p className="mt-2 text-slate-400">
-            {isRegister ? "建立帳號，開始辯論之旅" : "登入以繼續對戰"}
+            {isRegister ? "遞交入宗名帖，開始論道之旅" : "亮出身份令，登壇繼續論戰"}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div className="scroll-card rounded-2xl p-6">
           {isRegister ? (
             <form onSubmit={handleRegister} className="space-y-4">
               <div>

@@ -26,17 +26,18 @@ function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+// 玉牌點亮 — hairline gold edge + faint ink-gold wash when active, no heavy frame
 const desktopLinkClass = (active: boolean) =>
-  `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${
+  `whitespace-nowrap rounded-full border px-3 py-1.5 text-sm transition-colors ${
     active
-      ? "bg-indigo-500/15 text-indigo-300"
-      : "text-slate-400 hover:bg-slate-800 hover:text-white"
+      ? "border-amber-200/30 bg-amber-100/[0.06] text-amber-50 shadow-[0_0_12px_-6px_rgba(254,243,199,0.55)]"
+      : "border-transparent text-slate-400 hover:bg-white/5 hover:text-white"
   }`;
 
 const menuItemClass = (active: boolean) =>
   `flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
     active
-      ? "border-indigo-500/50 bg-indigo-500/10 text-white shadow-[0_0_14px_-6px_rgba(99,102,241,0.8)]"
+      ? "border-amber-200/35 bg-amber-100/[0.06] text-amber-50 shadow-[0_0_14px_-7px_rgba(254,243,199,0.5)]"
       : "border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white"
   }`;
 
@@ -64,50 +65,54 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/90 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+    <header className="sticky top-0 z-50 border-b border-amber-100/10 bg-[#030711]/90 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+        {/* ── Zone 1: brand ───────────────────────────────── */}
         <Link
           href="/"
-          className="shrink-0 text-xl font-bold tracking-tight text-white transition-colors hover:text-indigo-400"
+          className="shrink-0 text-xl font-bold tracking-tight text-white transition-colors hover:text-amber-100"
         >
-          Bian<span className="text-indigo-400">Battle</span>
+          Bian<span className="text-amber-200">Battle</span>
         </Link>
 
-        {/* ── Desktop nav ─────────────────────────────────── */}
-        <div className="hidden items-center md:flex">
-          <nav className="flex items-center gap-1">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={desktopLinkClass(isActivePath(pathname, link.href))}
-              >
-                {link.label}
-              </Link>
-            ))}
-            {user && (
-              <Link
-                href="/friends"
-                className={desktopLinkClass(isActivePath(pathname, "/friends"))}
-              >
-                好友
-              </Link>
-            )}
-            {user && <NavbarMessagesLink active={isActivePath(pathname, "/messages")} />}
-            {user && <NavbarNotificationsLink active={isActivePath(pathname, "/notifications")} />}
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                  isActivePath(pathname, "/admin")
-                    ? "bg-amber-500/15 text-amber-300"
-                    : "text-amber-400 hover:bg-amber-900/30 hover:text-amber-300"
-                }`}
-              >
-                管理後台
-              </Link>
-            )}
-          </nav>
+        {/* ── Zone 2: primary nav (centered) ──────────────── */}
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={desktopLinkClass(isActivePath(pathname, link.href))}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* ── Zone 3: social / admin / user ───────────────── */}
+        <div className="hidden shrink-0 items-center gap-1 md:flex">
+          {user && (
+            <Link
+              href="/friends"
+              className={desktopLinkClass(isActivePath(pathname, "/friends"))}
+            >
+              好友
+            </Link>
+          )}
+          {user && <NavbarMessagesLink active={isActivePath(pathname, "/messages")} />}
+          {user && <NavbarNotificationsLink active={isActivePath(pathname, "/notifications")} />}
+          {isAdmin && (
+            <Link
+              href="/admin"
+              title="管理後台"
+              className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm transition-colors ${
+                isActivePath(pathname, "/admin")
+                  ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                  : "border-amber-400/25 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15"
+              }`}
+            >
+              管理
+            </Link>
+          )}
           <NavbarAuthSection user={user} />
         </div>
 
@@ -118,7 +123,7 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-menu"
           aria-label={menuOpen ? "關閉選單" : "開啟選單"}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/60 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:bg-slate-800 md:hidden"
+          className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/60 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:bg-slate-800 md:hidden"
         >
           <svg
             viewBox="0 0 24 24"
@@ -138,7 +143,7 @@ export default function NavbarClient({ user, isAdmin }: NavbarClientProps) {
       {menuOpen && (
         <div
           id="mobile-nav-menu"
-          className="absolute inset-x-0 top-full origin-top animate-rank-in-fade border-t border-slate-800 bg-slate-950/95 shadow-xl shadow-slate-950/60 backdrop-blur-xl md:hidden"
+          className="absolute inset-x-0 top-full origin-top animate-rank-in-fade border-t border-amber-100/10 bg-[#030711]/95 shadow-xl shadow-slate-950/60 backdrop-blur-xl md:hidden"
         >
           <nav className="max-h-[calc(100vh-72px)] space-y-1 overflow-y-auto px-4 py-4">
             {NAV_LINKS.map((link) => (

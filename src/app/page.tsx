@@ -29,9 +29,10 @@ interface SectionHeaderProps {
 function SectionHeader({ eyebrow, title, desc }: SectionHeaderProps) {
   return (
     <div className="mb-8 text-center">
-      <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">{eyebrow}</p>
-      <h2 className="mt-2 text-2xl font-bold text-white md:text-3xl">{title}</h2>
-      {desc && <p className="mx-auto mt-2 max-w-xl text-slate-400">{desc}</p>}
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">{eyebrow}</p>
+      <h2 className="serif-display mt-2 text-2xl font-bold text-amber-50 md:text-3xl">{title}</h2>
+      <div className="gold-divider mx-auto mt-3 w-16" />
+      {desc && <p className="mx-auto mt-3 max-w-xl text-slate-400">{desc}</p>}
     </div>
   );
 }
@@ -51,19 +52,19 @@ export default function Home() {
         <div className="grid gap-5 md:grid-cols-2">
           <ModeCard
             type="debate"
-            title="⚖️ 辯論房"
-            description="正式回合制辯論，練習立論、反駁、攻防與總結，AI 主持與裁判全程參與，適合練邏輯與表達。"
+            title="⚖️ 辯論房・論道堂"
+            description="正式回合制論道，立論、反駁、攻防與總結，AI 主持與裁判全程參與，以邏輯與表達修行。"
             features={["回合制", "立論・反駁・總結", "AI 主持", "AI 裁判", "排位"]}
             href="/rooms/debate"
-            buttonLabel="進入辯論房"
+            buttonLabel="進入論道堂"
           />
           <ModeCard
             type="banter"
-            title="🔥 嘴砲房"
-            description="快速攻防、幽默反應、輕鬆對戰。不用長篇大論，比的是臨場反應與語言壓制力。"
+            title="🔥 嘴砲房・修嘴場"
+            description="快速攻防、幽默反應、輕鬆開嘴。不用長篇大論，比的是臨場反應與語言壓制力。"
             features={["快速攻防", "幽默反應", "輕鬆對戰", "臨場反應", "排位"]}
             href="/rooms/banter"
-            buttonLabel="進入嘴砲房"
+            buttonLabel="進入修嘴場"
           />
         </div>
       </section>
@@ -93,7 +94,7 @@ export default function Home() {
           {BATTLE_MODES.map((m) => (
             <div
               key={m.name}
-              className="group relative rounded-3xl border border-slate-800 bg-slate-900/70 p-6 transition-all duration-200 hover:-translate-y-1 hover:border-slate-600 hover:shadow-xl hover:shadow-slate-950/60"
+              className="scroll-card scroll-card-hover group relative rounded-3xl p-6 hover:-translate-y-1"
             >
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-bold text-white">{m.name}</h3>
@@ -112,10 +113,10 @@ export default function Home() {
               <div className="mt-5 flex items-center gap-3">
                 <span className="flex gap-1.5">
                   {Array.from({ length: m.players }).map((_, i) => (
-                    <span key={i} className="h-3 w-3 rounded-full bg-indigo-500 shadow-sm shadow-indigo-500/50" />
+                    <span key={i} className="h-3 w-3 rounded-full bg-sky-500 shadow-sm shadow-sky-500/50" />
                   ))}
                 </span>
-                <span className="text-xs font-black tracking-widest text-slate-600">VS</span>
+                <span className="text-xs font-black tracking-widest text-amber-200/50">對</span>
                 <span className="flex gap-1.5">
                   {Array.from({ length: m.players }).map((_, i) => (
                     <span key={i} className="h-3 w-3 rounded-full bg-amber-500 shadow-sm shadow-amber-500/50" />

@@ -9,11 +9,25 @@ import { PRESET_TOPICS } from "@/lib/constants";
 interface CreateMatchFormProps {
   mode: "debate" | "banter";
   currentUserId: string | null;
+  /** Controlled mode (lobby): parent owns open state; the trigger button is hidden. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export default function CreateMatchForm({ mode, currentUserId }: CreateMatchFormProps) {
+export default function CreateMatchForm({
+  mode,
+  currentUserId,
+  open: controlledOpen,
+  onOpenChange,
+}: CreateMatchFormProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (value: boolean) => {
+    if (isControlled) onOpenChange?.(value);
+    else setInternalOpen(value);
+  };
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState("");
   const [proPosition, setProPosition] = useState("");
@@ -51,6 +65,7 @@ export default function CreateMatchForm({ mode, currentUserId }: CreateMatchForm
   }
 
   if (!open) {
+    if (isControlled) return null;
     return (
       <button
         onClick={() => setOpen(true)}
@@ -93,9 +108,9 @@ export default function CreateMatchForm({ mode, currentUserId }: CreateMatchForm
   return (
     <form
       onSubmit={handleCreate}
-      className="w-full rounded-xl border border-slate-800 bg-slate-900 p-4 sm:max-w-sm"
+      className="scroll-card w-full rounded-xl p-4 sm:max-w-sm"
     >
-      <p className="mb-3 text-sm font-semibold text-white">建立新房間</p>
+      <p className="serif-display mb-3 text-sm font-semibold text-amber-50">立下戰帖・建立新房間</p>
       <div className="space-y-3">
         <div>
           <label className="mb-1 block text-xs text-slate-400" htmlFor="match-title">
