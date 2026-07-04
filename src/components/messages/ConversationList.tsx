@@ -20,7 +20,7 @@ export default function ConversationList() {
         <p className="text-red-400">{error}</p>
         <button
           onClick={refetch}
-          className="mt-4 rounded-lg bg-slate-800 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700"
+          className="mt-4 rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           重試
         </button>
@@ -30,7 +30,7 @@ export default function ConversationList() {
 
   if (conversations.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-700 py-16 text-center">
+      <div className="rounded-xl border border-dashed border-amber-100/20 py-16 text-center">
         <p className="text-slate-400">還沒有任何私訊對話。</p>
         <p className="mt-2 text-sm text-slate-600">前往好友頁面，對好友發起私訊吧。</p>
       </div>

@@ -263,7 +263,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
       {/* Moderation form modal */}
       {modForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6">
+          <div className="scroll-card w-full max-w-md rounded-2xl p-6">
             <h2 className="mb-4 text-lg font-bold text-white">
               {modForm.action === "suspend" ? "暫停帳號" : modForm.action === "ban" ? "永久封鎖" : "解除停權"}
               {" — "}
@@ -283,7 +283,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
                   value={modForm.reason}
                   onChange={(e) => setModForm((f) => f ? { ...f, reason: e.target.value } : f)}
                   rows={3}
-                  className="w-full resize-none rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="ink-input w-full resize-none rounded-lg px-3 py-2 text-sm focus:border-cyan-300/55 focus:outline-none"
                   placeholder="請填寫停權原因…"
                 />
               </div>
@@ -296,7 +296,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
                   type="datetime-local"
                   value={modForm.bannedUntil}
                   onChange={(e) => setModForm((f) => f ? { ...f, bannedUntil: e.target.value } : f)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="ink-input w-full rounded-lg px-3 py-2 text-sm focus:border-cyan-300/55 focus:outline-none"
                 />
               </div>
             )}
@@ -308,7 +308,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => { setModForm(null); setModError(null); }}
-                className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                className="rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
               >
                 取消
               </button>
@@ -331,15 +331,15 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
       )}
 
       {/* Tab navigation */}
-      <div className="mb-6 flex gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
+      <div className="mb-6 flex gap-1 rounded-xl border border-amber-100/12 bg-[#0a1020]/85 p-1">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
             className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
               activeTab === t.id
-                ? "bg-indigo-700 text-white"
-                : "text-slate-400 hover:bg-slate-800 hover:text-white"
+                ? "bg-amber-100/[0.08] text-amber-50"
+                : "text-slate-400 hover:bg-amber-100/[0.04] hover:text-amber-50"
             }`}
           >
             {t.label}
@@ -354,7 +354,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
           {stats && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { label: "總玩家數",   value: stats.totalUsers,    color: "text-indigo-400" },
+                { label: "總玩家數",   value: stats.totalUsers,    color: "text-cyan-300" },
                 { label: "今日新增玩家", value: stats.newUsersToday, color: "text-green-400"  },
                 { label: "今日對局數",  value: stats.matchesToday,  color: "text-amber-400"  },
                 { label: "今日私訊數",  value: stats.dmsToday,      color: "text-blue-400"   },
@@ -362,7 +362,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
                 { label: "停權中",      value: stats.suspendedUsers, color: "text-yellow-400" },
                 { label: "永久封鎖",    value: stats.bannedUsers,   color: "text-red-400"    },
               ].map((s) => (
-                <div key={s.label} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                <div key={s.label} className="scroll-card rounded-xl p-5">
                   <p className="text-xs text-slate-500">{s.label}</p>
                   <p className={`mt-1 text-3xl font-bold ${s.color}`}>{s.value}</p>
                 </div>
@@ -386,12 +386,12 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
               onChange={(e) => setUserSearch(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") fetchUsers(userSearch, statusFilter); }}
               placeholder="搜尋暱稱…"
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="ink-input flex-1 rounded-lg px-3 py-2 text-sm focus:border-cyan-300/55 focus:outline-none"
             />
             <select
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); fetchUsers(userSearch, e.target.value); }}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="ink-input rounded-lg px-3 py-2 text-sm focus:border-cyan-300/55 focus:outline-none"
             >
               <option value="all">全部狀態</option>
               <option value="active">正常</option>
@@ -400,7 +400,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
             </select>
             <button
               onClick={() => fetchUsers(userSearch, statusFilter)}
-              className="rounded-lg bg-indigo-700 px-4 py-2 text-sm text-white hover:bg-indigo-600"
+              className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-sm text-white hover:brightness-110"
             >
               搜尋
             </button>
@@ -540,7 +540,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
                   {(m.status === "finished" || m.status === "cancelled") && (
                     <Link
                       href={`/matches/${m.id}/result`}
-                      className="shrink-0 text-xs text-indigo-400 hover:underline"
+                      className="shrink-0 text-xs text-cyan-300 hover:underline"
                     >
                       查看結果
                     </Link>

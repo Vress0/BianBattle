@@ -59,7 +59,7 @@ interface DuelActionSealsProps {
 
 export default function DuelActionSeals({ selected, onSelect, enabled }: DuelActionSealsProps) {
   return (
-    <div className="mt-4 flex items-start justify-center gap-4 sm:gap-6">
+    <div className="mt-4 flex items-start justify-center gap-4 sm:gap-6 lg:mt-1 lg:gap-4">
       {ACTIONS.map((a) => {
         const isSelected = selected === a.key;
         return (
@@ -70,17 +70,17 @@ export default function DuelActionSeals({ selected, onSelect, enabled }: DuelAct
             disabled={!enabled}
             aria-pressed={isSelected}
             title={enabled ? DUEL_ACTION_PLACEHOLDERS[a.key] : "目前無法出招"}
-            className={`group flex flex-col items-center gap-1.5 ${enabled ? "" : "cursor-not-allowed opacity-40"}`}
+            className={`group flex flex-col items-center gap-1.5 lg:gap-1 ${enabled ? "" : "cursor-not-allowed opacity-40"}`}
           >
             <span
-              className={`serif-display grid h-12 w-12 place-items-center rounded-full border-2 bg-[#0a1020] text-lg font-bold transition-all duration-200 sm:h-14 sm:w-14 sm:text-xl ${
+              className={`serif-display grid h-12 w-12 place-items-center rounded-full border-2 bg-[#0a1020] text-lg font-bold transition-all duration-200 sm:h-14 sm:w-14 sm:text-xl lg:h-10 lg:w-10 lg:text-base ${
                 isSelected ? a.active : a.idle
               }`}
             >
               {a.glyph}
             </span>
             <span
-              className={`text-xs font-semibold transition-colors ${
+              className={`text-xs font-semibold transition-colors lg:text-[11px] ${
                 isSelected ? "text-amber-100" : "text-slate-500 group-hover:text-slate-300"
               }`}
             >

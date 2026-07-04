@@ -224,8 +224,8 @@ export default function HistoryPageClient({ userId, profile, matches }: Props) {
             onClick={() => handleFilterChange(f.key)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               filter === f.key
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                ? "border border-amber-200/35 bg-amber-100/[0.08] text-amber-50"
+                : "border border-amber-100/10 bg-[#0a1020]/75 text-slate-400 hover:border-amber-100/25 hover:bg-amber-100/[0.04] hover:text-amber-50"
             }`}
           >
             {f.label}
@@ -240,12 +240,12 @@ export default function HistoryPageClient({ userId, profile, matches }: Props) {
           value={search}
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="搜尋辯題、對手名稱…"
-          className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+          className="ink-input flex-1 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
         />
         <select
           value={sortBy}
           onChange={(e) => handleSortChange(e.target.value as SortKey)}
-          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+          className="ink-input rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-300/55"
         >
           {SORT_OPTIONS.map((s) => (
             <option key={s.key} value={s.key}>
@@ -285,7 +285,7 @@ export default function HistoryPageClient({ userId, profile, matches }: Props) {
         <div className="mt-4 text-center">
           <button
             onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
-            className="rounded-lg border border-slate-700 px-5 py-2 text-sm text-slate-300 transition-colors hover:bg-slate-800"
+            className="rounded-lg border border-amber-100/15 px-5 py-2 text-sm text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
           >
             顯示更多（還有 {filtered.length - visibleCount} 筆）
           </button>
@@ -305,7 +305,7 @@ function StatCard({
   valueClass?: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-3 text-center">
+    <div className="scroll-card rounded-xl p-3 text-center">
       <p className={`text-xl font-bold ${valueClass ?? "text-white"}`}>{value}</p>
       <p className="mt-0.5 text-xs text-slate-500">{label}</p>
     </div>

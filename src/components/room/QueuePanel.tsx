@@ -16,12 +16,12 @@ export default function QueuePanel({
   estimatedSeconds,
 }: QueuePanelProps) {
   const isDebate = type === "debate";
-  const borderColor = isDebate ? "border-indigo-800/60" : "border-amber-800/60";
-  const accentText = isDebate ? "text-indigo-400" : "text-amber-400";
-  const dotColor = isDebate ? "bg-indigo-400" : "bg-amber-400";
+  const borderColor = isDebate ? "border-cyan-400/30" : "border-amber-800/60";
+  const accentText = isDebate ? "text-cyan-300" : "text-amber-400";
+  const dotColor = isDebate ? "bg-cyan-300" : "bg-amber-400";
 
   return (
-    <div className={`rounded-2xl border p-6 ${borderColor} bg-slate-900`}>
+    <div className={`rounded-2xl border p-6 ${borderColor} bg-[#0a1020]/85`}>
       <div className="flex items-center gap-2">
         <span className={`h-2.5 w-2.5 animate-pulse rounded-full ${dotColor}`} />
         <p className={`font-semibold ${accentText}`}>配對系統</p>
@@ -53,8 +53,8 @@ export default function QueuePanel({
       <button
         className={`mt-5 w-full rounded-xl py-3 font-semibold transition-colors ${
           isDebate
-            ? "bg-indigo-600 text-white hover:bg-indigo-500"
-            : "bg-amber-500 text-slate-950 hover:bg-amber-400"
+            ? "bg-gradient-to-r from-cyan-600 to-indigo-600 text-white hover:brightness-110"
+            : "bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 hover:brightness-110"
         }`}
       >
         開始配對

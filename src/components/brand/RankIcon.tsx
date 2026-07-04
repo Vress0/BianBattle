@@ -6,6 +6,7 @@ import { useState } from "react";
 // Actual filenames in /public/icons/banter-ranks/ (築基 ≠ 筑基)
 const BANTER_FILE: Record<string, string> = {
   練氣: "練氣",
+  築基: "築基",
   筑基: "築基",
   金丹: "金丹",
   元嬰: "元嬰",

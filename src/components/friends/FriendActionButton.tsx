@@ -152,13 +152,13 @@ export default function FriendActionButton({
   }
 
   const btnBase =
-    "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50";
-  const btnPrimary = `${btnBase} bg-indigo-600 text-white hover:bg-indigo-500`;
-  const btnSecondary = `${btnBase} border border-slate-600 text-slate-300 hover:bg-slate-700`;
+    "rounded-lg px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50";
+  const btnPrimary = `${btnBase} bg-gradient-to-r from-cyan-600 to-indigo-600 text-white hover:brightness-110`;
+  const btnSecondary = `${btnBase} border border-amber-100/15 text-slate-300 hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50`;
   const btnDanger = `${btnBase} border border-red-700/60 text-red-400 hover:bg-red-900/30`;
 
   return (
-    <div className="mt-3 border-t border-slate-800 pt-3">
+    <div className="mt-3 border-t border-amber-100/10 pt-3">
       <div className="flex flex-wrap gap-2">
         {state === "none" && (
           <button onClick={sendRequest} disabled={loading} className={btnPrimary}>
@@ -168,7 +168,7 @@ export default function FriendActionButton({
 
         {state === "pending_sent" && (
           <>
-            <span className={`${btnBase} border border-slate-700 text-slate-400 cursor-default`}>
+            <span className={`${btnBase} border border-amber-100/15 text-slate-400 cursor-default`}>
               ✓ 已送出邀請
             </span>
             <button onClick={cancelRequest} disabled={loading} className={btnSecondary}>
@@ -190,7 +190,7 @@ export default function FriendActionButton({
 
         {state === "friends" && (
           <>
-            <span className={`${btnBase} border border-indigo-700/50 text-indigo-400 cursor-default`}>
+            <span className={`${btnBase} border border-cyan-300/25 text-cyan-300 cursor-default`}>
               ♥ 好友
             </span>
             <button

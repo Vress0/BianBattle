@@ -54,7 +54,7 @@ export default function HistoryMatchCard({
   const note = noteContent ?? null;
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <div className="scroll-card rounded-xl p-4">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -66,7 +66,7 @@ export default function HistoryMatchCard({
             <span>{symbol}</span>
             <span>{resultLabel}</span>
           </span>
-          <span className="rounded-lg border border-slate-700 px-2 py-0.5 text-xs text-slate-400">
+          <span className="rounded-lg border border-amber-100/15 px-2 py-0.5 text-xs text-slate-400">
             {modeLabel(match.mode)}
           </span>
           {!match.is_rated &&
@@ -135,7 +135,7 @@ export default function HistoryMatchCard({
         <div className="mt-3">
           <Link
             href={`/matches/${match.id}/result`}
-            className="inline-block rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500"
+            className="inline-block rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-all hover:brightness-110"
           >
             查看對局
           </Link>

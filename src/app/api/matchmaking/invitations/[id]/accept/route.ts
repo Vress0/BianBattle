@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
+import { applyRandomTopicToAutoMatch, type DebateTopicMode } from "@/lib/debate-topics";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,13 @@ export async function POST(
   }
 
   const admin = createAdminClient();
+  const { data: invite } = await admin
+    .from("matchmaking_invites")
+    .select("mode")
+    .eq("id", inviteId)
+    .eq("invitee_user_id", user.id)
+    .maybeSingle();
+
   const { data: matchId, error } = await admin.rpc("accept_matchmaking_invite", {
     p_invite_id: inviteId,
     p_user_id: user.id,
@@ -34,6 +42,9 @@ export async function POST(
   if (!matchId) {
     return NextResponse.json({ error: "邀請已失效或已被處理" }, { status: 409 });
   }
+
+  const mode: DebateTopicMode = invite?.mode === "banter" ? "banter" : "debate";
+  await applyRandomTopicToAutoMatch(admin, matchId as string, mode);
 
   return NextResponse.json({ ok: true, matchId });
 }

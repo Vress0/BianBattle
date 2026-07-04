@@ -74,24 +74,24 @@ interface BanterRankDef { title: string; description: string }
 
 const DEBATE_RANK_DEF: Record<UnifiedRankTier, DebateRankDef> = {
   qi_refining:           { title: "人仙",     description: "初入論道，能提出基本觀點。" },
-  foundation:            { title: "地仙",     description: "立論漸穩，能守住自己的主張。" },
-  golden_core:           { title: "天仙",     description: "論證清晰，攻防開始有章法。" },
-  nascent_soul:          { title: "金仙",     description: "邏輯成型，能精準拆解對方漏洞。" },
-  spirit_transformation: { title: "太乙金仙", description: "攻守兼備，能用結構壓制戰局。" },
-  void_refining:         { title: "大羅金仙", description: "宏觀控場，能重塑整場辯論方向。" },
-  integration:           { title: "準聖",     description: "近乎無懈可擊，論點與反駁皆成體系。" },
-  tribulation:           { title: "聖人",     description: "一言定乾坤，論道已臻化境。" },
+  foundation:            { title: "地仙",     description: "洞悉脈絡，能穩定攻防。" },
+  golden_core:           { title: "天仙",     description: "論證清明，能掌握戰局節奏。" },
+  nascent_soul:          { title: "金仙",     description: "言辭如劍，能直指核心矛盾。" },
+  spirit_transformation: { title: "太乙金仙", description: "攻守兼備，能重構全局論證。" },
+  void_refining:         { title: "大羅金仙", description: "論道通玄，能以一言定乾坤。" },
+  integration:           { title: "準聖",     description: "近乎無瑕，言出法隨。" },
+  tribulation:           { title: "聖人",     description: "辯道至極，萬法歸一。" },
 };
 
 const BANTER_RANK_DEF: Record<UnifiedRankTier, BanterRankDef> = {
-  qi_refining:           { title: "練氣", description: "初入嘴道，氣勢有餘，傷害不足。" },
-  foundation:            { title: "筑基", description: "嘴力初成，開始懂得抓語病。" },
-  golden_core:           { title: "金丹", description: "一語成丹，酸中帶刺，輸出穩定。" },
-  nascent_soul:          { title: "元嬰", description: "嘴魂出竅，反應極快，句句追擊。" },
-  spirit_transformation: { title: "化神", description: "已能化梗為刃，讓對手無從招架。" },
-  void_refining:         { title: "煉虛", description: "虛實交錯，真假反諷難以分辨。" },
-  integration:           { title: "合體", description: "人梗合一，攻防一體，幾乎沒有破綻。" },
-  tribulation:           { title: "渡劫", description: "天雷嘴劫，不帶髒字也能讓人破防。" },
+  qi_refining:           { title: "練氣", description: "初入修嘴，能穩定接話。" },
+  foundation:            { title: "築基", description: "根基已成，能形成有效反擊。" },
+  golden_core:           { title: "金丹", description: "嘴力凝實，能打出節奏。" },
+  nascent_soul:          { title: "元嬰", description: "反應靈動，能化解多方攻勢。" },
+  spirit_transformation: { title: "化神", description: "語勢成形，能壓制場面。" },
+  void_refining:         { title: "煉虛", description: "虛實相生，能戲謔中見鋒芒。" },
+  integration:           { title: "合體", description: "攻防一體，嘴上無破綻。" },
+  tribulation:           { title: "渡劫", description: "天雷不懼，修嘴已臻化境。" },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

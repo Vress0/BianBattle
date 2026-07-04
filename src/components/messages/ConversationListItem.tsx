@@ -39,12 +39,12 @@ export default function ConversationListItem({ item }: Props) {
   return (
     <Link
       href={`/messages/${item.conversationId}`}
-      className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 transition-colors hover:bg-slate-800"
+      className="scroll-card flex items-center gap-3 rounded-xl p-4 transition-colors hover:border-amber-100/25 hover:bg-amber-100/[0.035]"
     >
       <div className="relative shrink-0">
         <Avatar src={item.otherUser.avatar_url} name={name} size="md" />
         <span
-          className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-slate-900 ${statusColor}`}
+          className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0a1020] ${statusColor}`}
         />
       </div>
       <div className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export default function ConversationListItem({ item }: Props) {
               </span>
             )}
             {item.unread_count > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-600 px-1 text-[11px] font-bold text-white">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">
                 {item.unread_count > 99 ? "99+" : item.unread_count}
               </span>
             )}

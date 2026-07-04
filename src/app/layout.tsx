@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
+import FooterGate from "@/components/layout/FooterGate";
 import StatusHeartbeat from "@/components/status/StatusHeartbeat";
 import ModerationWatcher from "@/components/moderation/ModerationWatcher";
+import GlobalInviteListener from "@/components/matchmaking/GlobalInviteListener";
+import GlobalPresenceHeartbeat from "@/components/matchmaking/GlobalPresenceHeartbeat";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -66,12 +68,14 @@ export default function RootLayout({
       lang="zh-TW"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-slate-950 text-white">
+      <body className="flex min-h-full flex-col overflow-x-hidden bg-slate-950 text-white">
         <Navbar />
         <ModerationWatcher />
         <StatusHeartbeat />
+        <GlobalPresenceHeartbeat />
+        <GlobalInviteListener />
         {children}
-        <Footer />
+        <FooterGate />
       </body>
     </html>
   );

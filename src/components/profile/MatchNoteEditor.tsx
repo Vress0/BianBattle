@@ -74,14 +74,14 @@ export default function MatchNoteEditor({ matchId, userId, initialNote, onSave }
   }
 
   return (
-    <div className="mt-2 rounded-lg border border-slate-700 bg-slate-800/50 p-3">
+    <div className="mt-2 rounded-lg border border-amber-100/15 bg-[#0a1020]/75 p-3">
       <textarea
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         maxLength={MAX_NOTE}
         rows={3}
         placeholder="記錄對這場對局的想法…"
-        className="w-full resize-none rounded bg-slate-900 px-2 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:ring-1 focus:ring-indigo-500"
+        className="ink-input w-full resize-none rounded px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-cyan-400/30"
       />
       <div className="mt-1 flex items-center justify-between gap-2">
         <span className="text-xs text-slate-600">
@@ -96,14 +96,14 @@ export default function MatchNoteEditor({ matchId, userId, initialNote, onSave }
           </button>
           <button
             onClick={handleClose}
-            className="rounded px-2 py-0.5 text-xs text-slate-400 transition-colors hover:text-white"
+            className="rounded px-2 py-0.5 text-xs text-slate-400 transition-colors hover:text-amber-50"
           >
             取消
           </button>
           <button
             onClick={handleSave}
             disabled={saving || draft.length > MAX_NOTE}
-            className="rounded bg-indigo-600 px-2 py-0.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+            className="rounded bg-gradient-to-r from-cyan-600 to-indigo-600 px-2 py-0.5 text-xs font-medium text-white transition-all hover:brightness-110 disabled:opacity-50"
           >
             {saving ? "…" : "儲存"}
           </button>

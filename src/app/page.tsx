@@ -6,12 +6,12 @@ import AiJudgePreview from "@/components/home/AiJudgePreview";
 import HomeCTA from "@/components/home/HomeCTA";
 
 const FEATURES = [
-  { icon: "⚔️", title: "真人即時對戰", desc: "不是單機練習，而是和真人即時攻防。" },
-  { icon: "🤖", title: "AI 裁判與分析", desc: "AI 協助整理觀點、判斷攻防、提供賽後回饋。" },
-  { icon: "🎭", title: "辯論房 / 嘴砲房雙模式", desc: "想正式論戰或輕鬆嘴砲，都有對應戰場。" },
-  { icon: "📈", title: "境界排位系統", desc: "用 MMR 升境界，從新手一路打到最高境界。" },
-  { icon: "🎙️", title: "語音輸入", desc: "用說的也能快速輸入，攻防節奏更快。" },
-  { icon: "🏆", title: "戰績與排行榜", desc: "勝敗累積，證明你的嘴強與邏輯。" },
+  { icon: "劍", title: "真人即時對戰", desc: "不是單機練習，而是和真人即時攻防。" },
+  { icon: "判", title: "AI 裁判與分析", desc: "AI 協助整理觀點、判斷攻防、提供賽後回饋。" },
+  { icon: "壇", title: "辯論房 / 嘴砲房雙模式", desc: "想正式論戰或輕鬆嘴砲，都有對應戰場。" },
+  { icon: "境", title: "境界排位系統", desc: "用 MMR 升境界，從新手一路打到最高境界。" },
+  { icon: "聲", title: "語音輸入", desc: "用說的也能快速輸入，攻防節奏更快。" },
+  { icon: "榜", title: "戰績與排行榜", desc: "勝敗累積，證明你的嘴強與邏輯。" },
 ];
 
 const BATTLE_MODES = [
@@ -39,7 +39,7 @@ function SectionHeader({ eyebrow, title, desc }: SectionHeaderProps) {
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="ink-mist-bg min-h-screen bg-slate-950 text-white">
       <HeroSection />
 
       {/* ── Quick battle ──────────────────────────────────── */}
@@ -99,11 +99,11 @@ export default function Home() {
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-bold text-white">{m.name}</h3>
                 {m.available ? (
-                  <span className="shrink-0 rounded-full border border-green-800/60 bg-green-950/40 px-2.5 py-1 text-[11px] font-semibold text-green-400">
+                  <span className="shrink-0 rounded-full border border-emerald-300/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
                     已開放
                   </span>
                 ) : (
-                  <span className="shrink-0 rounded-full border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                  <span className="shrink-0 rounded-full border border-amber-100/12 bg-[#0a1020]/80 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
                     即將開放
                   </span>
                 )}

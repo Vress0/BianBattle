@@ -22,20 +22,20 @@ interface PageProps {
 
 function ResultShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-3xl px-4 py-12">{children}</div>
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-3xl px-4 py-12">{children}</div>
     </main>
   );
 }
 
 function MessageState({ title, message }: { title: string; message: string }) {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+    <div className="scroll-card rounded-2xl p-8 text-center">
       <p className="text-lg font-semibold text-white">{title}</p>
       <p className="mt-2 text-sm text-slate-400">{message}</p>
       <Link
         href="/"
-        className="mt-6 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+        className="mt-6 inline-block rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110"
       >
         回到首頁
       </Link>
@@ -88,14 +88,14 @@ export default async function MatchResultPage({ params }: PageProps) {
   if (!isEnded) {
     return (
       <ResultShell>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+        <div className="scroll-card rounded-2xl p-8 text-center">
           <p className="text-lg font-semibold text-white">比賽尚未結束</p>
           <p className="mt-2 text-sm text-slate-400">
             這場比賽還在進行中，結束後才能查看完整結果。
           </p>
           <Link
             href={`/matches/${match.id}`}
-            className="mt-6 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+            className="mt-6 inline-block rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110"
           >
             回到比賽房間
           </Link>
@@ -231,19 +231,20 @@ export default async function MatchResultPage({ params }: PageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-3xl px-4 py-12">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-indigo-400">
-          MATCH RESULT
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-3xl px-4 py-12">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">
+          收卷戰報・MATCH RESULT
         </div>
-        <h1 className="text-3xl font-bold text-white">比賽結果</h1>
+        <h1 className="serif-display text-3xl font-bold text-amber-50">比賽結果</h1>
+        <div className="gold-divider mt-3 w-24" />
 
         {/* Result summary */}
-        <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <section className="scroll-card mt-6 rounded-2xl p-6">
           <p
             className={`text-2xl font-bold ${
               (match.winner_side as string) === "pro"
-                ? "text-indigo-400"
+                ? "text-cyan-300"
                 : (match.winner_side as string) === "con"
                   ? "text-slate-300"
                   : "text-slate-500"
@@ -252,14 +253,14 @@ export default async function MatchResultPage({ params }: PageProps) {
             {winnerText}
           </p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full border border-slate-700 px-2.5 py-1 text-slate-400">
+            <span className="rounded-full border border-amber-100/15 px-2.5 py-1 text-slate-400">
               結束原因：{reasonText}
             </span>
             <span
               className={`rounded-full px-2.5 py-1 ${
                 match.is_rated
-                  ? "border border-indigo-700/60 text-indigo-300"
-                  : "border border-slate-700 text-slate-500"
+                  ? "border border-cyan-300/30 text-cyan-300"
+                  : "border border-amber-100/15 text-slate-500"
               }`}
             >
               {match.is_rated ? "計入戰績" : "不計入戰績"}
@@ -292,7 +293,7 @@ export default async function MatchResultPage({ params }: PageProps) {
         </section>
 
         {/* Match info */}
-        <section className="mt-5 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <section className="scroll-card mt-5 rounded-2xl p-6">
           <h2 className="mb-3 text-sm font-semibold text-white">比賽資訊</h2>
           <dl className="grid grid-cols-2 gap-y-3 text-sm sm:grid-cols-3">
             <Info label="模式" value={modeLabel(match.mode as string)} />
@@ -314,7 +315,7 @@ export default async function MatchResultPage({ params }: PageProps) {
               value={conRaw ? displayName(conRaw.user_id as string) : "（空缺）"}
             />
           </dl>
-          <div className="mt-4 border-t border-slate-800 pt-3">
+          <div className="mt-4 border-t border-amber-100/10 pt-3">
             {match.topic ? (
               <>
                 <p className="text-sm text-slate-300">辯題：{match.topic as string}</p>
@@ -347,11 +348,11 @@ export default async function MatchResultPage({ params }: PageProps) {
               <p className="text-sm text-red-400">載入訊息紀錄時發生錯誤，請稍後再試。</p>
             </div>
           ) : rawMessages && rawMessages.length > 0 ? (
-            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div className="scroll-card space-y-3 rounded-2xl p-4">
               {rawMessages.map((msg) => (
                 <div
                   key={msg.id as string}
-                  className="rounded-xl border border-slate-800 bg-slate-950/60 p-3"
+                  className="rounded-xl border border-amber-100/10 bg-[#060a14]/70 p-3"
                 >
                   <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                     <span>{displayName(msg.user_id as string)}</span>
@@ -370,14 +371,14 @@ export default async function MatchResultPage({ params }: PageProps) {
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-700 py-10 text-center">
+            <div className="rounded-2xl border border-dashed border-amber-100/20 py-10 text-center">
               <p className="text-sm text-slate-500">本場沒有訊息紀錄。</p>
             </div>
           )}
         </section>
 
         {/* AI 分析預留區塊 */}
-        <section className="mt-5 rounded-2xl border border-slate-800/60 bg-slate-900/50 p-6">
+        <section className="scroll-card mt-5 rounded-2xl p-6">
           <h2 className="mb-2 text-sm font-semibold text-slate-400">AI 對局分析</h2>
           <p className="text-sm text-slate-500">
             AI 分析功能即將推出，之後你可以在這裡查看邏輯、反駁、表達與改進建議。
@@ -388,25 +389,25 @@ export default async function MatchResultPage({ params }: PageProps) {
         <section className="mt-8 flex flex-wrap gap-3">
           <Link
             href="/rooms/debate"
-            className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-slate-800"
+            className="rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
           >
             返回辯論房列表
           </Link>
           <Link
             href="/rooms/banter"
-            className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-slate-800"
+            className="rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
           >
             返回嘴砲房列表
           </Link>
           <Link
             href={modeHref(match.mode as string)}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+            className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"
           >
             再戰一場
           </Link>
           <Link
             href="/"
-            className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-slate-800"
+            className="rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
           >
             回到首頁
           </Link>

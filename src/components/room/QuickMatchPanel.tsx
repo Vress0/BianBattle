@@ -17,6 +17,9 @@ interface QuickMatchPanelProps {
 
 const STATUS_POLL_MS = 2000;
 const PRESENCE_HEARTBEAT_MS = 10_000;
+const QUEUE_TTL_MS = 5 * 60_000;
+const LAST_MODE_KEY = "bianbattle_presence_mode";
+const QUEUE_STATE_KEY = "bianbattle_matchmaking_queue";
 
 function fmtElapsed(seconds: number): string {
   const s = Math.max(0, seconds);
@@ -32,6 +35,39 @@ async function postPresence(mode: string, status: string, matchId: string | null
     });
   } catch {
     // heartbeat is best-effort
+  }
+}
+
+function rememberPresenceMode(mode: "debate" | "banter") {
+  try {
+    window.localStorage.setItem(LAST_MODE_KEY, mode);
+  } catch {
+    // best effort
+  }
+}
+
+function rememberQueuedPresence(mode: "debate" | "banter", queuedAtIso?: string | null) {
+  try {
+    const queuedAtMs = queuedAtIso ? new Date(queuedAtIso).getTime() : Date.now();
+    window.localStorage.setItem(
+      QUEUE_STATE_KEY,
+      JSON.stringify({
+        mode,
+        status: "queued",
+        expiresAt: new Date(queuedAtMs + QUEUE_TTL_MS).toISOString(),
+      })
+    );
+    rememberPresenceMode(mode);
+  } catch {
+    // best effort
+  }
+}
+
+function clearQueuedPresence() {
+  try {
+    window.localStorage.removeItem(QUEUE_STATE_KEY);
+  } catch {
+    // best effort
   }
 }
 
@@ -53,6 +89,10 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
   const hasRedirectedRef = useRef(false);
   const queueStateRef = useRef<QueueState>("idle");
 
+  useEffect(() => {
+    rememberPresenceMode(mode);
+  }, [mode]);
+
   // Keep the heartbeat's view of queue state fresh without re-arming its timer
   useEffect(() => {
     queueStateRef.current = queueState;
@@ -62,6 +102,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
     (matchId: string) => {
       if (hasRedirectedRef.current) return;
       hasRedirectedRef.current = true;
+      clearQueuedPresence();
       setQueueState("matched");
       postPresence(mode, "in_match", matchId);
       router.push(`/matches/${matchId}`);
@@ -94,6 +135,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
             setQueuedAtMs(data.queuedAt ? new Date(data.queuedAt).getTime() : Date.now());
             setInvitedCount(data.invitedCount ?? 0);
             setPendingInvites(data.pendingInvites ?? 0);
+            rememberQueuedPresence(mode, data.queuedAt);
             presenceStatus = "searching";
           }
         }
@@ -151,6 +193,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
             setPendingInvites(data.pendingInvites ?? 0);
           } else if (data.status === "idle") {
             setQueueState("idle");
+            clearQueuedPresence();
             setNotice("戰帖無人應，暫未尋得論敵，請再試一次。");
             postPresence(mode, "available");
           }
@@ -188,6 +231,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
         setElapsed(0);
         setInvitedCount(data.invitedCount ?? 0);
         setPendingInvites(data.invitedCount ?? 0);
+        rememberQueuedPresence(mode, data.queuedAt);
       }
     } catch {
       setError("加入匹配失敗，請稍後再試");
@@ -210,6 +254,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
         setInvitedCount(0);
         setPendingInvites(0);
         setNotice(null);
+        clearQueuedPresence();
       } else {
         setError("取消失敗，請稍後再試");
       }
@@ -246,7 +291,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
 
       {/* My summary */}
       {isLoggedIn && rank && myMmr !== null && (
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-100/12 bg-slate-800/50 px-3.5 py-2.5">
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-100/12 bg-[#0a1020]/75 px-3.5 py-2.5">
           <RankIcon mode={mode} rankTitle={rank.title} size="md" />
           <div className="min-w-0">
             <p className={`truncate text-sm font-bold ${rank.textClass}`}>{rank.title}</p>
@@ -273,7 +318,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
           </div>
         ) : queueState === "queued" ? (
           <div className="space-y-3">
-            <div className={`rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3.5 text-center ring-2 ${accent.ring}`}>
+            <div className={`rounded-xl border border-amber-100/15 bg-[#0a1020]/80 px-4 py-3.5 text-center ring-2 ${accent.ring}`}>
               <p className="flex items-center justify-center gap-2 text-sm font-semibold text-white">
                 戰帖已發出，邀請同境界論敵…
                 <span className="flex items-center gap-1">
@@ -295,7 +340,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
             <button
               onClick={handleCancel}
               disabled={busy}
-              className="w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white disabled:opacity-50"
+              className="w-full rounded-xl border border-amber-100/15 px-4 py-2.5 text-sm font-semibold text-slate-300 transition-colors hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
             >
               取消匹配
             </button>
@@ -318,23 +363,23 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
 
       {/* Secondary lobby actions */}
-      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-800 pt-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-amber-100/10 pt-4">
         <a
           href="#lobby-room-list"
-          className="rounded-lg border border-slate-700 px-3 py-2 text-center text-sm font-medium text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white"
+          className="rounded-lg border border-amber-100/15 px-3 py-2 text-center text-sm font-medium text-slate-300 transition-colors hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           選場
         </a>
         <button
           onClick={onCreateRoom}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white"
+          className="rounded-lg border border-amber-100/15 px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           建立房間
         </button>
         <button
           disabled
           title="即將開放"
-          className="col-span-2 cursor-not-allowed rounded-lg border border-slate-800 px-3 py-2 text-sm font-medium text-slate-600"
+          className="col-span-2 cursor-not-allowed rounded-lg border border-amber-100/10 px-3 py-2 text-sm font-medium text-slate-600"
         >
           {isDebate ? "AI 練習" : "人機嘴砲"}（即將開放）
         </button>

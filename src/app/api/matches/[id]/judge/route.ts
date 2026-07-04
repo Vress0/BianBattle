@@ -4,12 +4,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { getAdminMember } from "@/lib/admin";
 import { buildJudgeInput } from "@/lib/ai/judge-prompt";
-import { runJudge } from "@/lib/ai/judge";
+import { resolveJudgeProvider, runJudge } from "@/lib/ai/judge";
 import { validateJudgeResult } from "@/lib/ai/judge-schema";
 
 export const dynamic = "force-dynamic";
 
 const JUDGING_STALE_MS = 2 * 60 * 1000;
+
+function publicJudgeErrorMessage(err: unknown): string {
+  if (err instanceof Error && err.name === "GeminiJudgeError") {
+    return err.message.replace(/gemini/gi, "天機判官").replace(/google/gi, "天機判官").slice(0, 160);
+  }
+  return "天機推演失敗，請稍後重試";
+}
 
 // POST /api/matches/[id]/judge — 請天機裁決 (post-match, debate_finished only)
 export async function POST(
@@ -111,6 +118,7 @@ export async function POST(
 
   // Mark judging
   await upsertJudgement({ status: "judging", error_message: null });
+  const resolvedForFailure = resolveJudgeProvider();
 
   try {
     // Transcript + nicknames (nicknames only — never emails/auth rows)
@@ -147,7 +155,7 @@ export async function POST(
       rows ?? []
     );
 
-    const { provider, model, providerNote, result: rawResult } = await runJudge(input);
+    const { provider, model, result: rawResult } = await runJudge(input);
     const validated = validateJudgeResult(rawResult);
     if (!validated.ok) {
       const row = await upsertJudgement({
@@ -163,7 +171,7 @@ export async function POST(
     const row = await upsertJudgement({
       status: "completed",
       provider,
-      model_name: providerNote ? `${model}（${providerNote}）` : model,
+      model_name: model,
       winner_side: r.winner_side,
       pro_score: r.pro_score,
       con_score: r.con_score,
@@ -193,7 +201,9 @@ export async function POST(
   } catch (err) {
     const row = await upsertJudgement({
       status: "failed",
-      error_message: err instanceof Error ? err.message : "天機推演失敗",
+      provider: resolvedForFailure.provider,
+      model_name: resolvedForFailure.model,
+      error_message: publicJudgeErrorMessage(err),
     });
     return NextResponse.json({ ok: true, judgement: row });
   }

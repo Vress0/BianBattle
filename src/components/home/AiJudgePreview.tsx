@@ -1,7 +1,7 @@
 // Mock AI judge scorecard — pure UI, no AI API wiring.
 const SCORES = [
-  { label: "邏輯完整度", value: 82, bar: "bg-gradient-to-r from-indigo-500 to-violet-400" },
-  { label: "反駁有效性", value: 76, bar: "bg-gradient-to-r from-violet-500 to-fuchsia-400" },
+  { label: "邏輯完整度", value: 82, bar: "bg-gradient-to-r from-cyan-500 to-emerald-300" },
+  { label: "反駁有效性", value: 76, bar: "bg-gradient-to-r from-amber-500 to-rose-400" },
   { label: "表達清晰度", value: 88, bar: "bg-gradient-to-r from-cyan-500 to-sky-400" },
 ];
 
@@ -23,7 +23,7 @@ export default function AiJudgePreview() {
           {AI_ROLES.map((role) => (
             <span
               key={role}
-              className="rounded-full border border-violet-800/60 bg-violet-950/30 px-3.5 py-1.5 text-sm font-medium text-violet-300"
+              className="rounded-full border border-amber-100/15 bg-[#0a1020]/70 px-3.5 py-1.5 text-sm font-medium text-amber-100/85"
             >
               {role}
             </span>
@@ -33,13 +33,10 @@ export default function AiJudgePreview() {
 
       {/* Mock judge panel */}
       <div className="relative">
-        <div aria-hidden className="pointer-events-none absolute -inset-4">
-          <div className="absolute right-4 top-0 h-32 w-32 rounded-full bg-violet-600/20 blur-3xl" />
-        </div>
-        <div className="scroll-card relative rounded-3xl p-6 shadow-2xl shadow-violet-950/30 backdrop-blur">
+        <div className="scroll-card relative rounded-3xl p-6 shadow-2xl shadow-amber-950/20 backdrop-blur">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100/15 bg-slate-800 text-lg">⚖️</span>
+              <span className="serif-display flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100/20 bg-[#0a1020] text-sm font-bold text-amber-100">判</span>
               <p className="serif-display font-bold text-amber-50">天機判詞</p>
             </div>
             <span className="talisman-badge rounded-full px-2.5 py-1 text-[11px] font-semibold">
@@ -54,14 +51,14 @@ export default function AiJudgePreview() {
                   <span className="text-slate-300">{s.label}</span>
                   <span className="font-mono font-semibold text-white">{s.value}</span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                <div className="h-2 overflow-hidden rounded-full bg-[#060a14]">
                   <div className={`h-full rounded-full ${s.bar}`} style={{ width: `${s.value}%` }} />
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 rounded-xl border-l-2 border-yellow-500/70 bg-slate-800/60 px-4 py-3">
+          <div className="mt-5 rounded-xl border-l-2 border-yellow-500/70 bg-[#0a1020]/80 px-4 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-yellow-400">建議</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-300">
               你的例證不足，但反應速度很好。

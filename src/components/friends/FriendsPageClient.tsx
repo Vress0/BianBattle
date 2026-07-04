@@ -165,7 +165,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
         <p className="text-red-400">{fetchError ?? "載入失敗"}</p>
         <button
           onClick={fetchList}
-          className="mt-4 rounded-lg bg-slate-800 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700"
+          className="mt-4 rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           重試
         </button>
@@ -206,7 +206,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
 
         {friends.length === 0 ? (
           !hasAnyContent ? (
-            <div className="mt-4 rounded-xl border border-dashed border-slate-700 py-12 text-center">
+            <div className="mt-4 rounded-xl border border-dashed border-amber-100/20 py-12 text-center">
               <p className="text-slate-400">還沒有好友，去排行榜或對戰房認識玩家吧。</p>
             </div>
           ) : (
@@ -223,7 +223,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
               return (
                 <div
                   key={f.requestId}
-                  className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4"
+                  className="scroll-card flex items-center gap-3 rounded-xl p-4"
                 >
                   <Avatar src={f.avatar_url} name={name} size="md" />
                   <div className="min-w-0 flex-1">
@@ -255,14 +255,14 @@ export default function FriendsPageClient({ viewerId }: Props) {
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <button
                       onClick={() => setViewingUserId(f.userId)}
-                      className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+                      className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
                     >
                       查看資料
                     </button>
                     <button
                       onClick={() => handleStartDM(f.userId, f.requestId)}
                       disabled={!!actionLoading || friendModerated}
-                      className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:opacity-50"
+                      className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
                       title={friendModerated ? "對方帳號目前不可私訊" : undefined}
                     >
                       {actionLoading === `dm-${f.requestId}` ? "前往中…" : "私訊"}
@@ -271,7 +271,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
                       targetUserId={f.userId}
                       targetNickname={name}
                       disabled={!!actionLoading || friendModerated}
-                      className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:opacity-50"
+                      className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
                     />
                     <button
                       onClick={() => handleRemove(f.userId, f.requestId)}
@@ -308,7 +308,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
               return (
                 <div
                   key={req.requestId}
-                  className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4"
+                  className="scroll-card flex items-center gap-3 rounded-xl p-4"
                 >
                   <Avatar src={req.avatar_url} name={name} size="md" />
                   <div className="min-w-0 flex-1">
@@ -323,14 +323,14 @@ export default function FriendsPageClient({ viewerId }: Props) {
                     <button
                       onClick={() => handleAccept(req.requestId)}
                       disabled={!!actionLoading}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                      className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-all hover:brightness-110 disabled:opacity-50"
                     >
                       {actionLoading === `accept-${req.requestId}` ? "接受中…" : "接受"}
                     </button>
                     <button
                       onClick={() => handleReject(req.requestId)}
                       disabled={!!actionLoading}
-                      className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-700 disabled:opacity-50"
+                      className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
                     >
                       {actionLoading === `reject-${req.requestId}` ? "拒絕中…" : "拒絕"}
                     </button>
@@ -363,7 +363,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
               return (
                 <div
                   key={req.requestId}
-                  className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4"
+                  className="scroll-card flex items-center gap-3 rounded-xl p-4"
                 >
                   <Avatar src={req.avatar_url} name={name} size="md" />
                   <div className="min-w-0 flex-1">
@@ -377,7 +377,7 @@ export default function FriendsPageClient({ viewerId }: Props) {
                   <button
                     onClick={() => handleCancel(req.requestId)}
                     disabled={busy}
-                    className="shrink-0 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-700 disabled:opacity-50"
+                    className="shrink-0 rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
                   >
                     {busy ? "取消中…" : "取消邀請"}
                   </button>

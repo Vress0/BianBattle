@@ -59,7 +59,7 @@ export default function BioEditor({ userId, currentBio }: Props) {
         )}
         <button
           onClick={startEdit}
-          className="mt-2 rounded-md px-2.5 py-1 text-xs text-indigo-400 ring-1 ring-indigo-700 transition-colors hover:bg-indigo-900/40"
+          className="mt-2 rounded-md px-2.5 py-1 text-xs text-cyan-300 ring-1 ring-cyan-300/25 transition-colors hover:bg-cyan-300/10"
         >
           {currentBio ? "編輯簡介" : "新增簡介"}
         </button>
@@ -75,7 +75,7 @@ export default function BioEditor({ userId, currentBio }: Props) {
         rows={3}
         maxLength={MAX_BIO}
         placeholder="介紹自己，最多 160 字…"
-        className="w-full resize-none rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+        className="ink-input w-full resize-none rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
       />
       <div className="mt-1 flex items-center justify-between">
         <span
@@ -87,14 +87,14 @@ export default function BioEditor({ userId, currentBio }: Props) {
           <button
             type="button"
             onClick={cancelEdit}
-            className="rounded-lg px-3 py-1.5 text-xs text-slate-400 transition-colors hover:text-white"
+            className="rounded-lg px-3 py-1.5 text-xs text-slate-400 transition-colors hover:text-amber-50"
           >
             取消
           </button>
           <button
             type="submit"
             disabled={saving || draft.length > MAX_BIO}
-            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+            className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-all hover:brightness-110 disabled:opacity-50"
           >
             {saving ? "…" : "儲存"}
           </button>

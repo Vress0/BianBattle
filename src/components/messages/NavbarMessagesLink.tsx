@@ -24,8 +24,8 @@ export default function NavbarMessagesLink({
         onClick={onNavigate}
         className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
           active
-            ? "border-indigo-500/50 bg-indigo-500/10 text-white shadow-[0_0_14px_-6px_rgba(99,102,241,0.8)]"
-            : "border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white"
+            ? "border-amber-200/35 bg-amber-100/[0.06] text-amber-50 shadow-[0_0_14px_-7px_rgba(254,243,199,0.5)]"
+            : "border-transparent text-slate-300 hover:bg-amber-100/[0.05] hover:text-amber-50"
         }`}
       >
         私訊

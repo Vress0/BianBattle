@@ -71,7 +71,7 @@ export default function ProfileEditForm({ userId, currentNickname }: ProfileEdit
         </span>
         <button
           onClick={startEdit}
-          className="rounded-md px-2.5 py-1 text-xs text-indigo-400 ring-1 ring-indigo-700 transition-colors hover:bg-indigo-900/40"
+          className="rounded-md px-2.5 py-1 text-xs text-cyan-300 ring-1 ring-cyan-300/25 transition-colors hover:bg-cyan-300/10"
         >
           修改
         </button>
@@ -90,20 +90,20 @@ export default function ProfileEditForm({ userId, currentNickname }: ProfileEdit
           minLength={3}
           maxLength={20}
           placeholder="英文、數字、底線，3～20 字元"
-          className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+          className="ink-input flex-1 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
           autoFocus
         />
         <button
           type="submit"
           disabled={loading}
-          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+          className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-all hover:brightness-110 disabled:opacity-50"
         >
           {loading ? "…" : "儲存"}
         </button>
         <button
           type="button"
           onClick={cancelEdit}
-          className="rounded-lg px-3 py-1.5 text-sm text-slate-400 transition-colors hover:text-white"
+          className="rounded-lg px-3 py-1.5 text-sm text-slate-400 transition-colors hover:text-amber-50"
         >
           取消
         </button>

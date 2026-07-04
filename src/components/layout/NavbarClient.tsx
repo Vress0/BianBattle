@@ -39,7 +39,7 @@ const menuItemClass = (active: boolean) =>
   `flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
     active
       ? "border-amber-200/35 bg-amber-100/[0.06] text-amber-50 shadow-[0_0_14px_-7px_rgba(254,243,199,0.5)]"
-      : "border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white"
+      : "border-transparent text-slate-300 hover:bg-amber-100/[0.05] hover:text-amber-50"
   }`;
 
 export default function NavbarClient({ user, admin }: NavbarClientProps) {
@@ -129,7 +129,7 @@ export default function NavbarClient({ user, admin }: NavbarClientProps) {
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-menu"
           aria-label={menuOpen ? "關閉選單" : "開啟選單"}
-          className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/60 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:bg-slate-800 xl:hidden"
+          className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-100/15 bg-[#0a1020]/75 text-slate-300 transition-colors hover:border-amber-100/35 hover:text-amber-50 active:bg-amber-100/[0.06] xl:hidden"
         >
           <svg
             viewBox="0 0 24 24"
@@ -205,7 +205,7 @@ export default function NavbarClient({ user, admin }: NavbarClientProps) {
             )}
 
             <div className="py-2">
-              <div className="border-t border-slate-800" />
+              <div className="border-t border-amber-100/10" />
             </div>
 
             <NavbarAuthSection user={user} variant="mobile" onNavigate={closeMenu} />

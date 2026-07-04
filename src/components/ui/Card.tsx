@@ -11,8 +11,8 @@ export default function Card({
   ...props
 }: CardProps) {
   const variantClasses: Record<NonNullable<CardProps["variant"]>, string> = {
-    default: "bg-slate-900 border-slate-800",
-    elevated: "bg-slate-800 border-slate-700",
+    default: "bg-[#0a1020]/85 border-amber-100/12",
+    elevated: "bg-[#0f172a]/88 border-amber-100/16 shadow-xl shadow-black/20",
   };
 
   return (

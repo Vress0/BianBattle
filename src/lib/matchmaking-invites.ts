@@ -24,7 +24,7 @@ export interface QueuedTicket {
 
 /**
  * Invites up to INVITE_TARGET_LIMIT nearby-MMR, currently-online, available
- * lobby players for a queued ticket. Skips: self, anyone already holding a
+ * site players for a queued ticket. Skips: self, anyone already holding a
  * pending invite (DB partial unique enforces it anyway), anyone already
  * invited on this ticket, and anyone searching/in a match. Returns how many
  * new invites were created.
@@ -49,11 +49,12 @@ export async function sendInvitesForTicket(
   if (budget <= 0) return 0;
   const alreadyInvited = new Set((existingInvites ?? []).map((i) => i.invitee_user_id as string));
 
-  // Online + available lobby players in this mode
+  // Online + available players. `lobby_presence.mode` is a single preference,
+  // so do not filter by it here; otherwise a user browsing the site with a
+  // debate preference could never receive a banter invite.
   const { data: presences } = await admin
     .from("lobby_presence")
     .select("user_id, last_seen_at")
-    .eq("mode", ticket.mode)
     .eq("status", "available")
     .gt("last_seen_at", onlineCutoff)
     .neq("user_id", ticket.user_id)

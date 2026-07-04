@@ -135,7 +135,7 @@ export default function RankedPageClient() {
           className={`flex items-center gap-2 rounded-xl px-6 py-3 text-base font-semibold transition-all duration-200 ${
             activeMode === "debate"
               ? "bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-900/40"
-              : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+              : "border border-amber-100/10 bg-[#0a1020]/75 text-slate-400 hover:border-cyan-300/30 hover:bg-cyan-300/10 hover:text-cyan-100"
           }`}
         >
           ⚖️ 論道境界
@@ -145,7 +145,7 @@ export default function RankedPageClient() {
           className={`flex items-center gap-2 rounded-xl px-6 py-3 text-base font-semibold transition-all duration-200 ${
             activeMode === "banter"
               ? "bg-gradient-to-r from-amber-600 to-rose-700 text-amber-50 shadow-lg shadow-rose-900/40"
-              : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+              : "border border-amber-100/10 bg-[#0a1020]/75 text-slate-400 hover:border-amber-300/30 hover:bg-amber-300/10 hover:text-amber-100"
           }`}
         >
           🔥 修嘴境界
@@ -155,7 +155,7 @@ export default function RankedPageClient() {
       <p className="text-base text-slate-400">{modeDesc}</p>
 
       {/* ── Progress rail (8 nodes, click to jump) ────────── */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60 px-3 py-4 scrollbar-none sm:px-5">
+      <div className="scroll-card overflow-x-auto rounded-2xl px-3 py-4 scrollbar-none sm:px-5">
         <div className="flex w-max min-w-full items-center justify-between">
           {ranks.map((r, i) => {
             const isActive = i === selectedIdx;
@@ -268,8 +268,8 @@ export default function RankedPageClient() {
           disabled={isFirst}
           className={`inline-flex items-center gap-1.5 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all duration-200 ${
             isFirst
-              ? "cursor-not-allowed border-slate-800 text-slate-700"
-              : "border-slate-700 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white active:scale-95"
+              ? "cursor-not-allowed border-amber-100/10 text-slate-700"
+              : "border-amber-100/15 text-slate-300 hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50 active:scale-95"
           }`}
         >
           <span aria-hidden="true">‹</span> 上一境界
@@ -317,7 +317,7 @@ export default function RankedPageClient() {
       </section>
 
       {/* ── Rules ─────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <section className="scroll-card rounded-2xl p-6">
         <h2 className="serif-display mb-4 font-semibold text-amber-50">排位規則</h2>
         <ul className="space-y-2 text-sm text-slate-400">
           {[
@@ -374,7 +374,7 @@ function RealmCard({ rank, nextRank, index, total, mode, modeLabel, isCenter, di
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl border-2 bg-slate-900 p-5 shadow-2xl md:p-7 ${rank.borderClass} ${
+      className={`relative overflow-hidden rounded-3xl border-2 bg-[#0a1020] p-5 shadow-2xl md:p-7 ${rank.borderClass} ${
         isCenter ? `${DETAIL_GLOW[rank.tier]} transition-transform duration-300 hover:scale-[1.015]` : ""
       }`}
     >
@@ -382,7 +382,7 @@ function RealmCard({ rank, nextRank, index, total, mode, modeLabel, isCenter, di
       <div className={`transition-opacity duration-300 ${isCenter ? "opacity-100" : "opacity-0"}`}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{modeLabel}</p>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-300">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-100/15 bg-[#060a14]/80 px-3 py-1 text-xs font-semibold text-slate-300">
             第 {index + 1} / {total} 境
           </span>
         </div>
@@ -404,7 +404,7 @@ function RealmCard({ rank, nextRank, index, total, mode, modeLabel, isCenter, di
 
             <div className="pt-1">
               {nextRank ? (
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-2.5 text-sm">
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-100/15 bg-[#060a14]/70 px-4 py-2.5 text-sm">
                   <span className="text-slate-500">下一境界</span>
                   <span className={`font-bold ${nextRank.textClass}`}>{nextRank.title}</span>
                   <span className="text-slate-700">·</span>
@@ -464,7 +464,7 @@ function PersonalRankCard({ rankInfo, mmr, progress, toNext, color }: PersonalRa
       : "bg-gradient-to-r from-amber-500 to-yellow-400";
 
   return (
-    <div className={`rounded-2xl border bg-gradient-to-br from-slate-900 to-slate-950 p-6 ${border} ${glow}`}>
+    <div className={`rounded-2xl border bg-gradient-to-br from-[#0a1020] to-[#02040a] p-6 ${border} ${glow}`}>
       <p className={`text-xs font-semibold uppercase tracking-widest ${accent}`}>{rankInfo.realmType}</p>
       <div className="mt-5 flex items-center gap-5">
         <RankIcon
@@ -488,7 +488,7 @@ function PersonalRankCard({ rankInfo, mmr, progress, toNext, color }: PersonalRa
             <span className="text-yellow-400">已達最高境界</span>
           )}
         </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
+        <div className="h-2.5 overflow-hidden rounded-full bg-[#060a14]">
           <div
             className={`h-full rounded-full transition-all ${bar}`}
             style={{ width: `${progress}%` }}

@@ -17,17 +17,17 @@ export default function MatchModeCard({
 }: MatchModeCardProps) {
   const selectedClass =
     accentColor === "indigo"
-      ? "border-indigo-600 bg-indigo-950/40"
+      ? "border-cyan-300/45 bg-cyan-300/10"
       : "border-amber-500 bg-amber-950/40";
   const iconBg =
-    accentColor === "indigo" ? "bg-indigo-900/50" : "bg-amber-900/50";
+    accentColor === "indigo" ? "bg-cyan-950/50" : "bg-amber-900/50";
   const iconText =
-    accentColor === "indigo" ? "text-indigo-300" : "text-amber-300";
+    accentColor === "indigo" ? "text-cyan-300" : "text-amber-300";
 
   return (
     <div
       className={`rounded-2xl border p-5 transition-colors ${
-        isSelected ? selectedClass : "border-slate-800 bg-slate-900 hover:border-slate-700"
+        isSelected ? selectedClass : "border-amber-100/12 bg-[#0a1020]/85 hover:border-amber-100/25"
       }`}
     >
       <div className="flex items-center gap-3">

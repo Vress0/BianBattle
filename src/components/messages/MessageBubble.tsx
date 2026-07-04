@@ -23,8 +23,8 @@ export default function MessageBubble({ message, isOwn, onDelete }: Props) {
         <div
           className={`rounded-2xl px-4 py-2.5 ${
             isOwn
-              ? "rounded-tr-sm bg-indigo-600 text-white"
-              : "rounded-tl-sm bg-slate-800 text-slate-100"
+              ? "rounded-tr-sm border border-cyan-300/20 bg-cyan-500/15 text-cyan-50"
+              : "rounded-tl-sm border border-amber-100/12 bg-[#0a1020] text-slate-100"
           }`}
         >
           {isDeleted ? (

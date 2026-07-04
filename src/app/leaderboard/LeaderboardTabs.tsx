@@ -88,8 +88,8 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
             onClick={() => setTab(t.key)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               tab === t.key
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                ? "border border-amber-200/35 bg-amber-100/[0.08] text-amber-50 shadow-[0_0_16px_-8px_rgba(251,191,36,0.75)]"
+                : "border border-amber-100/10 bg-[#0a1020]/75 text-slate-400 hover:border-amber-100/25 hover:bg-amber-100/[0.04] hover:text-amber-50"
             }`}
           >
             {t.label}
@@ -103,8 +103,8 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
         </p>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800">
-        <div className="grid min-w-[640px] grid-cols-[3rem_1fr_4rem_4rem_4rem_6rem_6rem] gap-2 border-b border-slate-800 bg-slate-900/80 px-4 py-3 text-xs font-semibold text-slate-500">
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-amber-100/12 bg-[#060a14]/75 shadow-xl shadow-black/20">
+        <div className="grid min-w-[640px] grid-cols-[3rem_1fr_4rem_4rem_4rem_6rem_6rem] gap-2 border-b border-amber-100/12 bg-[#0a1020]/90 px-4 py-3 text-xs font-semibold text-amber-200/60">
           <span>名次</span>
           <span>玩家</span>
           <span className="text-right">勝</span>
@@ -131,7 +131,7 @@ export default function LeaderboardTabs({ entries }: { entries: LeaderboardProfi
             return (
               <div
                 key={entry.id}
-                className="grid min-w-[640px] grid-cols-[3rem_1fr_4rem_4rem_4rem_6rem_6rem] items-center gap-2 border-b border-slate-800/50 px-4 py-3 last:border-0 hover:bg-slate-900/60"
+                className="grid min-w-[640px] grid-cols-[3rem_1fr_4rem_4rem_4rem_6rem_6rem] items-center gap-2 border-b border-amber-100/[0.07] px-4 py-3 last:border-0 hover:bg-amber-100/[0.035]"
               >
                 <span
                   className={`font-bold ${

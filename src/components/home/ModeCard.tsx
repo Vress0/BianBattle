@@ -31,7 +31,6 @@ export default function ModeCard({
   const hoverGlow = isDebate
     ? "hover:shadow-2xl hover:shadow-cyan-900/40"
     : "hover:shadow-2xl hover:shadow-rose-900/40";
-  const orb = isDebate ? "bg-cyan-500/15" : "bg-amber-500/15";
   const buttonClass = isDebate
     ? "bg-gradient-to-r from-cyan-600 to-indigo-600 hover:brightness-110 text-white shadow-lg shadow-cyan-950/50"
     : "bg-gradient-to-r from-amber-600 to-rose-700 hover:brightness-110 text-amber-50 shadow-lg shadow-rose-950/50";
@@ -43,10 +42,9 @@ export default function ModeCard({
     <div
       className={`group relative flex flex-col overflow-hidden rounded-3xl border bg-gradient-to-br p-6 transition-all duration-300 hover:-translate-y-1 sm:p-7 ${borderColor} ${gradientBg} ${hoverGlow}`}
     >
-      {/* Corner glow orb */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full opacity-70 blur-3xl transition-all duration-300 group-hover:scale-125 group-hover:opacity-100 ${orb}`}
+        className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-amber-100/35 to-transparent opacity-70"
       />
 
       <div className="relative">

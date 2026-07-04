@@ -128,7 +128,7 @@ export default function LoginPage() {
               Bian<span className="text-amber-200">Battle</span>
             </Link>
           </div>
-          <div className="rounded-2xl border border-yellow-700/60 bg-slate-900 p-6">
+          <div className="scroll-card rounded-2xl p-6">
             <div className="mb-4 flex items-center gap-2">
               <span className="text-2xl">🔑</span>
               <h2 className="text-lg font-bold text-white">帳號建立成功！</h2>
@@ -139,7 +139,7 @@ export default function LoginPage() {
             </p>
             <pre
               ref={recoveryCodeRef}
-              className="mb-4 select-all rounded-xl bg-slate-800 px-4 py-3 text-center font-mono text-lg font-bold tracking-widest text-yellow-300"
+              className="mb-4 select-all rounded-xl border border-amber-100/15 bg-[#0a1020] px-4 py-3 text-center font-mono text-lg font-bold tracking-widest text-yellow-300"
             >
               {recoveryCode}
             </pre>
@@ -150,7 +150,7 @@ export default function LoginPage() {
             </ul>
             <button
               onClick={handleSavedCode}
-              className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+              className="ink-button w-full rounded-lg py-2 text-sm font-semibold transition-all"
             >
               我已保存，進入個人資料
             </button>
@@ -190,7 +190,7 @@ export default function LoginPage() {
                   minLength={3}
                   maxLength={20}
                   autoComplete="username"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
                 />
                 <p className="mt-1 text-xs text-slate-500">
                   3～20 字元，只能使用英文、數字、底線
@@ -211,7 +211,7 @@ export default function LoginPage() {
                   placeholder="至少 6 個字元"
                   minLength={6}
                   autoComplete="new-password"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
                 />
               </div>
 
@@ -229,12 +229,12 @@ export default function LoginPage() {
                   placeholder="再次輸入密碼"
                   minLength={6}
                   autoComplete="new-password"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
                 />
               </div>
 
               {message && (
-                <p className="rounded-lg bg-red-900/40 px-3 py-2 text-sm text-red-400">
+                <p className="rounded-lg border border-red-400/15 bg-red-950/35 px-3 py-2 text-sm text-red-300">
                   {message.text}
                 </p>
               )}
@@ -242,7 +242,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                className="ink-button w-full rounded-lg py-2 text-sm font-semibold transition-all disabled:opacity-50"
               >
                 {loading ? "建立中…" : "建立帳號"}
               </button>
@@ -262,7 +262,7 @@ export default function LoginPage() {
                   required
                   placeholder="輸入用戶名"
                   autoComplete="username"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
                 />
               </div>
 
@@ -271,7 +271,7 @@ export default function LoginPage() {
                   <label className="text-sm text-slate-300" htmlFor="login-password">
                     密碼
                   </label>
-                  <Link href="/auth/recover" className="text-xs text-indigo-400 hover:underline">
+                  <Link href="/auth/recover" className="text-xs text-cyan-300 hover:underline">
                     忘記密碼？
                   </Link>
                 </div>
@@ -284,7 +284,7 @@ export default function LoginPage() {
                   required
                   placeholder="輸入密碼"
                   autoComplete="current-password"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
                 />
               </div>
 
@@ -293,13 +293,13 @@ export default function LoginPage() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-indigo-500"
+                  className="rounded border-amber-100/20 bg-[#0a1020] text-cyan-400"
                 />
                 記住我的用戶名
               </label>
 
               {message && (
-                <p className="rounded-lg bg-red-900/40 px-3 py-2 text-sm text-red-400">
+                <p className="rounded-lg border border-red-400/15 bg-red-950/35 px-3 py-2 text-sm text-red-300">
                   {message.text}
                 </p>
               )}
@@ -307,7 +307,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                className="ink-button w-full rounded-lg py-2 text-sm font-semibold transition-all disabled:opacity-50"
               >
                 {loading ? "處理中…" : "登入"}
               </button>
@@ -319,7 +319,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={switchMode}
-              className="ml-1 text-indigo-400 hover:underline"
+              className="ml-1 text-cyan-300 hover:underline"
             >
               {isRegister ? "前往登入" : "免費註冊"}
             </button>

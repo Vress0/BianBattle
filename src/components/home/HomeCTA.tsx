@@ -3,10 +3,7 @@ import Link from "next/link";
 export default function HomeCTA() {
   return (
     <div className="scroll-card relative overflow-hidden rounded-3xl px-6 py-14 text-center sm:py-16">
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-16 top-1/2 h-56 w-56 -translate-y-1/2 rounded-full bg-cyan-600/12 blur-3xl" />
-        <div className="absolute -right-16 top-1/2 h-56 w-56 -translate-y-1/2 rounded-full bg-amber-500/12 blur-3xl" />
-      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-amber-100/35 to-transparent" />
 
       <div className="relative">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">戰帖已備</p>

@@ -45,7 +45,7 @@ export default function HeroSection() {
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_68%_12%,rgba(250,244,204,0.11),transparent_25%),radial-gradient(ellipse_at_50%_70%,rgba(14,165,233,0.10),transparent_42%),linear-gradient(180deg,#07101f_0%,#040711_46%,#02040a_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-44 bg-[radial-gradient(ellipse_at_50%_100%,rgba(226,232,240,0.12),transparent_58%)] blur-2xl" />
-        <div className="absolute left-1/2 top-0 h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-amber-100/5 blur-3xl" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-100/30 to-transparent" />
       </div>
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-10">

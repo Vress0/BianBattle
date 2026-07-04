@@ -58,7 +58,7 @@ export default function NavbarAuthSection({
         <Link
           href="/auth/login"
           onClick={onNavigate}
-          className="block w-full rounded-xl bg-indigo-600 px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+          className="ink-button block w-full rounded-xl px-4 py-3 text-center text-sm font-semibold transition-all"
         >
           登入 / 註冊
         </Link>
@@ -70,7 +70,7 @@ export default function NavbarAuthSection({
         <Link
           href="/profile"
           onClick={onNavigate}
-          className="flex items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-900/60 px-4 py-3 transition-colors hover:border-slate-500 hover:bg-slate-800"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-100/15 bg-[#0a1020]/75 px-4 py-3 transition-colors hover:border-amber-100/30 hover:bg-amber-100/[0.04]"
         >
           <span className="flex min-w-0 items-center gap-2">
             <UserAvatar avatarUrl={user.avatarUrl} nickname={displayName} size="sm" />
@@ -84,7 +84,7 @@ export default function NavbarAuthSection({
             onNavigate?.();
             void handleLogout();
           }}
-          className="flex w-full items-center rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800/80 hover:text-white"
+          className="flex w-full items-center rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium text-slate-400 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           登出
         </button>
@@ -96,7 +96,7 @@ export default function NavbarAuthSection({
     return (
       <Link
         href="/auth/login"
-        className="ml-2 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
+        className="ml-2 rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-3 py-1.5 text-sm font-medium text-cyan-100 transition-colors hover:border-cyan-200/50 hover:bg-cyan-300/15"
       >
         登入
       </Link>
@@ -104,7 +104,7 @@ export default function NavbarAuthSection({
   }
 
   const menuItemClass =
-    "block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition-colors hover:bg-indigo-500/10 hover:text-white";
+    "block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition-colors hover:bg-amber-100/[0.06] hover:text-amber-50";
 
   return (
     <div ref={menuRef} className="relative ml-2">
@@ -117,7 +117,7 @@ export default function NavbarAuthSection({
         className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition-colors ${
           menuOpen
             ? "border-amber-200/40 bg-amber-100/[0.06]"
-            : "border-slate-700/60 bg-slate-900/60 hover:border-amber-200/30"
+            : "border-amber-100/12 bg-[#0a1020]/75 hover:border-amber-200/30"
         }`}
       >
         <UserAvatar avatarUrl={user.avatarUrl} nickname={displayName} size="sm" />
@@ -154,7 +154,7 @@ export default function NavbarAuthSection({
           >
             設定（即將開放）
           </button>
-          <div className="my-1.5 border-t border-slate-800" />
+          <div className="my-1.5 border-t border-amber-100/10" />
           <button
             type="button"
             role="menuitem"

@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #020617;
-  --foreground: #f8fafc;
+  --background: #02040a;
+  --foreground: #f8f1df;
+  --ink-deep: #030711;
+  --ink-panel: #07101f;
+  --paper-soft: #f8f1df;
+  --gold-line: rgba(254, 243, 199, 0.18);
+  --jade-light: #67e8f9;
+  --cinnabar: #e11d48;
 }
 
 @theme inline {
@@ -18,6 +24,12 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+  background-image:
+    radial-gradient(ellipse 90% 48% at 50% -18%, rgba(125, 211, 252, 0.06), transparent 66%),
+    radial-gradient(ellipse 50% 34% at 96% 12%, rgba(251, 191, 36, 0.045), transparent 68%),
+    radial-gradient(ellipse 60% 44% at 0% 100%, rgba(225, 29, 72, 0.035), transparent 62%),
+    linear-gradient(180deg, #030711 0%, #02040a 52%, #030711 100%);
 }
 
 /* ═══ 修仙文墨 site-wide layer ═══════════════════════════════════════════════
@@ -46,7 +58,23 @@ body {
   background:
     radial-gradient(ellipse 80% 42% at 50% -8%, rgba(125, 211, 252, 0.055), transparent 62%),
     radial-gradient(ellipse 46% 30% at 88% 10%, rgba(251, 191, 36, 0.045), transparent 65%),
-    radial-gradient(ellipse 60% 44% at 8% 96%, rgba(56, 189, 248, 0.035), transparent 60%);
+    radial-gradient(ellipse 60% 44% at 8% 96%, rgba(56, 189, 248, 0.035), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(254, 243, 199, 0.018) 0 1px, transparent 1px 112px),
+    repeating-linear-gradient(0deg, rgba(254, 243, 199, 0.012) 0 1px, transparent 1px 96px);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.72));
+}
+
+.ink-mist-bg::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 0;
+  height: 30vh;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 35% at 18% 100%, rgba(226, 232, 240, 0.055), transparent 72%),
+    radial-gradient(ellipse 42% 24% at 78% 96%, rgba(254, 243, 199, 0.045), transparent 70%);
+  filter: blur(14px);
 }
 
 /* 玉簡 / 戰帖卡 — deep ink body, hairline gold edge, faint paper highlight */
@@ -56,6 +84,50 @@ body {
   box-shadow:
     inset 0 1px 0 rgba(254, 243, 199, 0.05),
     0 12px 32px -20px rgba(0, 0, 0, 0.85);
+}
+
+.ink-input {
+  border: 1px solid rgba(254, 243, 199, 0.14);
+  background: rgba(7, 16, 31, 0.84);
+  color: rgba(248, 241, 223, 0.96);
+}
+
+.ink-input::placeholder {
+  color: rgba(148, 163, 184, 0.62);
+}
+
+.ink-input:focus {
+  border-color: rgba(103, 232, 249, 0.5);
+  box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.22), 0 0 22px -12px rgba(103, 232, 249, 0.65);
+  outline: none;
+}
+
+.ink-button {
+  border: 1px solid rgba(254, 243, 199, 0.16);
+  background: linear-gradient(135deg, rgba(8, 145, 178, 0.82), rgba(49, 46, 129, 0.82));
+  color: rgba(255, 251, 235, 0.96);
+  box-shadow: 0 12px 26px -18px rgba(34, 211, 238, 0.6);
+}
+
+.ink-button:hover {
+  border-color: rgba(254, 243, 199, 0.32);
+  filter: brightness(1.08);
+}
+
+.scroll-surface {
+  position: relative;
+  overflow: hidden;
+}
+
+.scroll-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(254, 243, 199, 0.045), transparent 32%),
+    radial-gradient(ellipse at 14% 12%, rgba(125, 211, 252, 0.06), transparent 36%),
+    radial-gradient(ellipse at 92% 90%, rgba(251, 146, 60, 0.045), transparent 38%);
 }
 
 .scroll-card-hover {

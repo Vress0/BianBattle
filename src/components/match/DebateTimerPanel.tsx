@@ -98,17 +98,17 @@ export default function DebateTimerPanel({
 
   return (
     <div
-      className={`rounded-2xl border bg-[#0a1020] p-4 transition-colors duration-300 sm:p-5 ${PANEL_CLASS[urgency]}`}
+      className={`rounded-2xl border bg-[#0a1020] p-4 transition-colors duration-300 sm:p-5 lg:rounded-xl lg:p-3 ${PANEL_CLASS[urgency]}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:gap-y-1.5">
         {/* Phase + turn */}
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-200/70">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-200/70 lg:text-[10px]">
             香篆倒數・第 {Math.min(phaseIndex + 1, totalPhases)} / {totalPhases} 階段
           </p>
-          <p className="serif-display mt-1 text-lg font-bold text-amber-50">「{phaseLabel}」</p>
+          <p className="serif-display mt-1 text-lg font-bold text-amber-50 lg:text-base">「{phaseLabel}」</p>
           <p
-            className={`mt-0.5 text-sm font-medium ${
+            className={`mt-0.5 text-sm font-medium lg:text-xs ${
               currentTurnSide === "pro" ? "text-cyan-300" : "text-amber-300"
             }`}
           >
@@ -120,12 +120,12 @@ export default function DebateTimerPanel({
         {/* Countdown */}
         <div className="text-right">
           <p
-            className={`font-mono text-3xl font-bold tabular-nums transition-all duration-300 sm:text-4xl ${TIMER_CLASS[urgency]}`}
+            className={`font-mono text-3xl font-bold tabular-nums transition-all duration-300 sm:text-4xl lg:text-3xl ${TIMER_CLASS[urgency]}`}
           >
             {fmtCountdown(secondsLeft)}
           </p>
           <p
-            className={`mt-1 text-xs font-medium sm:text-sm ${
+            className={`mt-1 text-xs font-medium sm:text-sm lg:text-xs ${
               urgency === "final5"
                 ? "text-red-400"
                 : urgency === "warn10"
@@ -148,7 +148,7 @@ export default function DebateTimerPanel({
       </div>
 
       {/* Progress bar */}
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-800 lg:mt-2 lg:h-1">
         <div
           className={`h-full rounded-full transition-all duration-500 ${
             urgency === "final5"
@@ -164,14 +164,14 @@ export default function DebateTimerPanel({
       </div>
 
       {/* Phase nodes */}
-      <div className="mt-3 flex items-center justify-between gap-1">
+      <div className="mt-3 flex items-center justify-between gap-1 lg:mt-2">
         {DEBATE_PHASES.map((p, i) => {
           const done = i < phaseIndex;
           const current = i === phaseIndex;
           return (
             <div key={p.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
               <span
-                className={`h-3 w-3 rotate-45 rounded-[3px] border transition-all duration-300 ${
+                className={`h-3 w-3 rotate-45 rounded-[3px] border transition-all duration-300 lg:h-2.5 lg:w-2.5 ${
                   current
                     ? `scale-110 ${p.side === "pro" ? "border-cyan-300 bg-cyan-400/30" : "border-amber-300 bg-amber-400/30"} shadow-[0_0_8px_rgba(254,243,199,0.55)]`
                     : done
@@ -180,7 +180,7 @@ export default function DebateTimerPanel({
                 }`}
               />
               <span
-                className={`hidden truncate text-[10px] sm:block ${
+                className={`hidden truncate text-[10px] sm:block lg:hidden xl:block ${
                   current ? "font-semibold text-white" : done ? "text-slate-500" : "text-slate-600"
                 }`}
               >

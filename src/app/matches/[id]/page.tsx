@@ -204,8 +204,8 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   return (
-    <main className="ink-mist-bg min-h-screen bg-slate-950">
-      <div className="relative mx-auto max-w-5xl px-4 py-8">
+    <main className="ink-mist-bg min-h-screen overflow-x-hidden bg-slate-950 lg:h-[calc(100dvh-64px)] lg:min-h-0 lg:overflow-hidden">
+      <div className="relative mx-auto flex w-full max-w-[1800px] flex-col px-4 py-5 sm:px-6 lg:h-full lg:min-h-0 lg:px-6 lg:py-3 xl:px-8 2xl:px-10">
         <MatchRoom
           match={{
             id: match.id,

@@ -72,7 +72,7 @@ export default function RecoverPage() {
               Bian<span className="text-amber-200">Battle</span>
             </Link>
           </div>
-          <div className="rounded-2xl border border-yellow-700/60 bg-slate-900 p-6">
+          <div className="scroll-card rounded-2xl p-6">
             <div className="mb-4 flex items-center gap-2">
               <span className="text-2xl">🔑</span>
               <h2 className="text-lg font-bold text-white">密碼已重設！</h2>
@@ -81,7 +81,7 @@ export default function RecoverPage() {
               這是你的<span className="font-semibold text-yellow-400">新恢復代碼</span>，請妥善保存。
               <span className="font-semibold text-white">系統不會再次顯示。</span>
             </p>
-            <pre className="mb-4 select-all rounded-xl bg-slate-800 px-4 py-3 text-center font-mono text-lg font-bold tracking-widest text-yellow-300">
+            <pre className="mb-4 select-all rounded-xl border border-amber-100/15 bg-[#0a1020] px-4 py-3 text-center font-mono text-lg font-bold tracking-widest text-yellow-300">
               {newCode}
             </pre>
             <ul className="mb-5 space-y-1 text-xs text-slate-400">
@@ -91,7 +91,7 @@ export default function RecoverPage() {
             </ul>
             <button
               onClick={() => router.push("/auth/login")}
-              className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+              className="ink-button w-full rounded-lg py-2 text-sm font-semibold transition-all"
             >
               我已保存，回登入頁
             </button>
@@ -126,7 +126,7 @@ export default function RecoverPage() {
                 required
                 placeholder="輸入你的用戶名"
                 autoComplete="username"
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
               />
             </div>
 
@@ -144,7 +144,7 @@ export default function RecoverPage() {
                 placeholder="BB-XXXX-XXXX-XXXX-XXXX"
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-mono text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="ink-input w-full rounded-lg px-3 py-2 font-mono text-sm outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
               />
             </div>
 
@@ -162,7 +162,7 @@ export default function RecoverPage() {
                 placeholder="至少 6 個字元"
                 minLength={6}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
               />
             </div>
 
@@ -180,25 +180,25 @@ export default function RecoverPage() {
                 placeholder="再次輸入新密碼"
                 minLength={6}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="ink-input w-full rounded-lg px-3 py-2 outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
               />
             </div>
 
             {error && (
-              <p className="rounded-lg bg-red-900/40 px-3 py-2 text-sm text-red-400">{error}</p>
+              <p className="rounded-lg border border-red-400/15 bg-red-950/35 px-3 py-2 text-sm text-red-300">{error}</p>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+              className="ink-button w-full rounded-lg py-2 text-sm font-semibold transition-all disabled:opacity-50"
             >
               {loading ? "驗證中…" : "重設密碼"}
             </button>
           </form>
 
           <p className="mt-4 text-center text-sm text-slate-400">
-            <Link href="/auth/login" className="text-indigo-400 hover:underline">
+            <Link href="/auth/login" className="text-cyan-300 hover:underline">
               返回登入
             </Link>
           </p>

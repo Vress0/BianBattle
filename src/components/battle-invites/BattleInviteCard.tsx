@@ -69,7 +69,7 @@ export default function BattleInviteCard({
   if (done) return null;
 
   return (
-    <div className="rounded-xl border border-violet-900/50 bg-violet-950/20 p-4">
+    <div className="scroll-card rounded-xl p-4">
       <div className="flex items-start gap-3">
         <Avatar src={inviterAvatarUrl} name={inviterName} size="md" />
         <div className="min-w-0 flex-1">
@@ -79,7 +79,7 @@ export default function BattleInviteCard({
           </p>
           <p className="mt-1 text-sm text-slate-200">辯題：{topic}</p>
           <p className="mt-0.5 text-xs text-slate-400">
-            你的立場：<span className="font-medium text-violet-300">{myRole}</span>
+            你的立場：<span className="font-medium text-cyan-300">{myRole}</span>
           </p>
           {!isExpired && (
             <p className="mt-0.5 text-xs text-slate-600">{timeRemaining(expiresAt)}</p>
@@ -99,14 +99,14 @@ export default function BattleInviteCard({
           <button
             onClick={() => handleAction("accept")}
             disabled={loading}
-            className="flex-1 rounded-lg bg-violet-600 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
+            className="flex-1 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 py-1.5 text-xs font-semibold text-white transition-all hover:brightness-110 disabled:opacity-50"
           >
             {loading ? "處理中…" : "接受約戰"}
           </button>
           <button
             onClick={() => handleAction("reject")}
             disabled={loading}
-            className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-700 disabled:opacity-50"
+            className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
           >
             拒絕
           </button>

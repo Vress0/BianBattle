@@ -50,13 +50,13 @@ export default function UserSearchClient({ viewerId }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="輸入玩家暱稱（至少 2 個字）"
-          className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 pr-10 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+          className="ink-input w-full rounded-xl px-4 py-3 pr-10 focus:border-cyan-300/55 focus:outline-none"
           maxLength={50}
           autoFocus
         />
         {searching && (
           <div className="absolute right-3 top-1/2 -translate-y-1/2">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-indigo-400" />
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-cyan-300" />
           </div>
         )}
       </div>

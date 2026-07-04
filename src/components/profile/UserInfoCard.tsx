@@ -89,7 +89,7 @@ export default function UserInfoCard({
   const banterRank = getBanterRankFromMmr(banterMmr);
 
   return (
-    <div className="rounded-2xl border border-slate-700/60 bg-slate-900 p-5">
+    <div className="scroll-card rounded-2xl p-5">
       {/* Header: Avatar + Name + Bio */}
       <div className="flex items-start gap-4">
         <div className="shrink-0">
@@ -100,7 +100,7 @@ export default function UserInfoCard({
             <p className="truncate text-lg font-bold text-white">{displayName}</p>
             <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="xs" />
             {sideLabel && (
-              <span className="shrink-0 rounded-full border border-slate-600 px-2 py-0.5 text-xs text-slate-400">
+              <span className="shrink-0 rounded-full border border-amber-100/15 px-2 py-0.5 text-xs text-slate-400">
                 {sideLabel}
               </span>
             )}
@@ -125,7 +125,7 @@ export default function UserInfoCard({
                 {status === "in_match" && currentMatchId && (
                   <a
                     href={`/matches/${currentMatchId}`}
-                    className="ml-1 text-xs text-indigo-400 hover:underline"
+                    className="ml-1 text-xs text-cyan-300 hover:underline"
                   >
                     觀戰
                   </a>

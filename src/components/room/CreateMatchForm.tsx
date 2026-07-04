@@ -37,11 +37,11 @@ export default function CreateMatchForm({
 
   const isDebate = mode === "debate";
   const btnCls = isDebate
-    ? "bg-indigo-600 hover:bg-indigo-500"
-    : "bg-amber-600 hover:bg-amber-500";
+    ? "bg-gradient-to-r from-cyan-600 to-indigo-600 shadow-cyan-950/40 hover:brightness-110"
+    : "bg-gradient-to-r from-amber-600 to-rose-700 shadow-rose-950/40 hover:brightness-110";
   const inputFocusCls = isDebate
-    ? "focus:border-indigo-500 focus:ring-indigo-500"
-    : "focus:border-amber-500 focus:ring-amber-500";
+    ? "focus:border-cyan-300/55 focus:ring-cyan-400/30"
+    : "focus:border-amber-300/55 focus:ring-amber-400/30";
   const titlePlaceholder = isDebate
     ? "e.g. 正式辯論：AI 與司法"
     : "e.g. 貓咪 vs 狗狗誰更棒？";
@@ -55,9 +55,11 @@ export default function CreateMatchForm({
     return (
       <Link
         href="/auth/login"
-        className={`rounded-lg px-4 py-1.5 text-sm font-medium ${
-          isDebate ? "text-indigo-400 ring-1 ring-indigo-700" : "text-amber-400 ring-1 ring-amber-700"
-        } transition-colors hover:bg-slate-800`}
+        className={`rounded-lg border px-4 py-1.5 text-sm font-medium transition-colors ${
+          isDebate
+            ? "border-cyan-300/30 text-cyan-200 hover:bg-cyan-300/10"
+            : "border-amber-300/30 text-amber-200 hover:bg-amber-300/10"
+        }`}
       >
         登入後建立房間
       </Link>
@@ -69,7 +71,7 @@ export default function CreateMatchForm({
     return (
       <button
         onClick={() => setOpen(true)}
-        className={`rounded-lg px-4 py-1.5 text-sm font-semibold text-white transition-colors ${btnCls}`}
+        className={`rounded-lg px-4 py-1.5 text-sm font-semibold text-white transition-all ${btnCls}`}
       >
         + 建立房間
       </button>
@@ -124,7 +126,7 @@ export default function CreateMatchForm({
             required
             placeholder={titlePlaceholder}
             maxLength={60}
-            className={`w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:ring-1 ${inputFocusCls}`}
+            className={`ink-input w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 ${inputFocusCls}`}
           />
         </div>
         <div>
@@ -135,7 +137,7 @@ export default function CreateMatchForm({
             <button
               type="button"
               onClick={handleRandomTopic}
-              className="text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
+              className="text-xs text-amber-200/75 underline-offset-2 hover:text-amber-100 hover:underline"
             >
               🎲 隨機辯題
             </button>
@@ -147,7 +149,7 @@ export default function CreateMatchForm({
             onChange={(e) => setTopic(e.target.value)}
             placeholder="例如：AI 是否應該擁有投票權？"
             maxLength={120}
-            className={`w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:ring-1 ${inputFocusCls}`}
+            className={`ink-input w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 ${inputFocusCls}`}
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -162,7 +164,7 @@ export default function CreateMatchForm({
               onChange={(e) => setProPosition(e.target.value)}
               placeholder="例如：應該"
               maxLength={60}
-              className={`w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:ring-1 ${inputFocusCls}`}
+              className={`ink-input w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 ${inputFocusCls}`}
             />
           </div>
           <div>
@@ -176,7 +178,7 @@ export default function CreateMatchForm({
               onChange={(e) => setConPosition(e.target.value)}
               placeholder="例如：不應該"
               maxLength={60}
-              className={`w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:ring-1 ${inputFocusCls}`}
+              className={`ink-input w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 ${inputFocusCls}`}
             />
           </div>
         </div>
@@ -185,7 +187,7 @@ export default function CreateMatchForm({
           <button
             type="submit"
             disabled={loading}
-            className={`rounded-lg px-4 py-1.5 text-sm font-semibold text-white transition-colors disabled:opacity-50 ${btnCls}`}
+            className={`rounded-lg px-4 py-1.5 text-sm font-semibold text-white transition-all disabled:opacity-50 ${btnCls}`}
           >
             {loading ? "建立中…" : "建立房間"}
           </button>
@@ -195,7 +197,7 @@ export default function CreateMatchForm({
               setOpen(false);
               setError(null);
             }}
-            className="rounded-lg px-3 py-1.5 text-sm text-slate-400 transition-colors hover:text-white"
+            className="rounded-lg border border-amber-100/10 px-3 py-1.5 text-sm text-slate-400 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
           >
             取消
           </button>

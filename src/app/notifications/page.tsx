@@ -9,9 +9,12 @@ export default async function NotificationsPage() {
   if (!user) redirect("/auth/login?redirectTo=/notifications");
 
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-2xl px-4 py-10">
-        <h1 className="mb-8 text-2xl font-bold text-white">通知中心</h1>
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-2xl px-4 py-10">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">
+          宗門傳令・NOTIFICATIONS
+        </div>
+        <h1 className="serif-display mb-8 text-2xl font-bold text-amber-50">通知中心</h1>
         <NotificationsPageClient />
       </div>
     </main>

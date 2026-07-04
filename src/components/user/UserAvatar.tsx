@@ -9,7 +9,7 @@ import { useState } from "react";
 interface UserAvatarProps {
   avatarUrl?: string | null;
   nickname?: string | null;
-  size?: "xs" | "sm" | "md" | "lg" | "xl";
+  size?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
   side?: "pro" | "con" | null;
   /** Ring pulses — e.g. the side currently speaking in the duel HUD */
   pulse?: boolean;
@@ -22,6 +22,7 @@ const SIZE_CLASS: Record<NonNullable<UserAvatarProps["size"]>, string> = {
   md: "h-10 w-10 text-sm",
   lg: "h-14 w-14 text-lg",
   xl: "h-20 w-20 text-2xl",
+  "2xl": "h-28 w-28 text-3xl",
 };
 
 function ringClass(side: "pro" | "con" | null | undefined): string {

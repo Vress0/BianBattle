@@ -6,12 +6,12 @@
 // AI_JUDGE_MODEL    = optional model override
 // OPENAI_API_KEY / GEMINI_API_KEY / ANTHROPIC_API_KEY
 //
-// Real providers are intentionally not wired yet: with no key (or an
-// unimplemented provider) we fall back to mock so the flow always works and
-// the build never requires env.
+// The Gemini provider is wired. Missing keys and unimplemented providers fall
+// back to mock so the flow still works and the build never requires env.
 
 import type { JudgeInput, JudgeInputMessage } from "@/lib/ai/judge-prompt";
 import type { JudgeResult, ActionSideAnalysis } from "@/lib/ai/judge-schema";
+import { getGeminiJudgeModel, runGeminiJudge } from "@/lib/ai/gemini-judge";
 
 export type JudgeProvider = "mock" | "openai" | "gemini" | "anthropic";
 
@@ -22,32 +22,31 @@ interface ResolvedProvider {
 }
 
 export function resolveJudgeProvider(): ResolvedProvider {
-  const requested = (process.env.AI_JUDGE_PROVIDER ?? "mock") as JudgeProvider;
-  const model = process.env.AI_JUDGE_MODEL ?? null;
+  const requestedRaw = (process.env.AI_JUDGE_PROVIDER ?? "mock").trim().toLowerCase();
+  const requested: JudgeProvider =
+    requestedRaw === "gemini" || requestedRaw === "openai" || requestedRaw === "anthropic" || requestedRaw === "mock"
+      ? requestedRaw
+      : "mock";
 
   if (requested === "mock") {
-    return { provider: "mock", model: model ?? "mock-judge-v1", note: null };
+    return { provider: "mock", model: "mock", note: null };
   }
 
-  const keyMap: Record<Exclude<JudgeProvider, "mock">, string | undefined> = {
-    openai: process.env.OPENAI_API_KEY,
-    gemini: process.env.GEMINI_API_KEY,
-    anthropic: process.env.ANTHROPIC_API_KEY,
-  };
-
-  if (!keyMap[requested]) {
+  if (requested === "gemini") {
+    if (process.env.GEMINI_API_KEY?.trim()) {
+      return { provider: "gemini", model: getGeminiJudgeModel(), note: null };
+    }
     return {
       provider: "mock",
-      model: model ?? "mock-judge-v1",
-      note: `${requested} 未設定 API key，已回退 mock`,
+      model: "mock-fallback",
+      note: "gemini 未設定 API key，已回退 mock",
     };
   }
 
-  // Key present but the real call isn't implemented in this MVP — fall back
-  // loudly so nobody mistakes mock output for a real verdict.
+  // Other providers are still placeholders.
   return {
     provider: "mock",
-    model: model ?? "mock-judge-v1",
+    model: "mock-fallback",
     note: `${requested} provider 尚未實作，已回退 mock`,
   };
 }
@@ -59,8 +58,11 @@ export async function runJudge(input: JudgeInput): Promise<{
   result: JudgeResult;
 }> {
   const resolved = resolveJudgeProvider();
-  // Future: switch on resolved.provider, call the LLM with
-  // JUDGE_SYSTEM_PROMPT + buildJudgeUserPrompt(input), JSON-parse, validate.
+  if (resolved.provider === "gemini") {
+    const { model, result } = await runGeminiJudge(input);
+    return { provider: "gemini", model, providerNote: null, result };
+  }
+
   const result = mockJudge(input);
   return { provider: resolved.provider, model: resolved.model, providerNote: resolved.note, result };
 }

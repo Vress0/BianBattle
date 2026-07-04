@@ -14,13 +14,13 @@ export default function Button({
 }: ButtonProps) {
   const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary:
-      "bg-indigo-600 text-white border-transparent hover:bg-indigo-500",
+      "bg-gradient-to-r from-cyan-600 to-indigo-600 text-white border-amber-100/15 hover:brightness-110",
     secondary:
-      "bg-slate-700 text-white border-slate-600 hover:bg-slate-600",
+      "bg-[#0a1020]/80 text-amber-50 border-amber-100/15 hover:border-amber-100/35 hover:bg-amber-100/[0.04]",
     ghost:
-      "bg-transparent text-slate-300 border-slate-700 hover:bg-slate-800",
+      "bg-transparent text-slate-300 border-amber-100/15 hover:bg-amber-100/[0.04] hover:text-amber-50",
     amber:
-      "bg-amber-500 text-slate-950 border-transparent hover:bg-amber-400",
+      "bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border-transparent hover:brightness-110",
     danger:
       "bg-red-700 text-white border-transparent hover:bg-red-600",
   };
@@ -33,7 +33,7 @@ export default function Button({
 
   return (
     <button
-      className={`inline-flex items-center justify-center rounded-xl border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant ?? "primary"]} ${sizeClasses[size ?? "md"]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-xl border font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant ?? "primary"]} ${sizeClasses[size ?? "md"]} ${className}`}
       {...props}
     >
       {children}

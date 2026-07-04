@@ -22,7 +22,7 @@ export default function RoomCard({ room }: RoomCardProps) {
   const isJoinable = room.status === "waiting" && !isFull;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 transition-colors hover:border-slate-700">
+    <div className="scroll-card flex flex-col gap-3 rounded-xl p-4 transition-colors hover:border-amber-100/25">
       <div className="flex items-start justify-between gap-2">
         <p className="font-medium text-white">{room.topic}</p>
         <span
@@ -33,7 +33,7 @@ export default function RoomCard({ room }: RoomCardProps) {
       </div>
 
       <div className="flex items-center gap-3 text-sm text-slate-400">
-        <span className="rounded bg-slate-800 px-2 py-0.5 font-mono font-semibold text-slate-300">
+        <span className="rounded border border-amber-100/10 bg-[#060a14] px-2 py-0.5 font-mono font-semibold text-slate-300">
           {room.mode}
         </span>
         {room.isRanked && (
@@ -49,14 +49,14 @@ export default function RoomCard({ room }: RoomCardProps) {
       {isJoinable ? (
         <Link
           href={`/matches/${room.id}`}
-          className="mt-1 rounded-lg bg-indigo-600 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-indigo-500"
+          className="mt-1 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 py-2 text-center text-sm font-medium text-white transition-all hover:brightness-110"
         >
           加入房間
         </Link>
       ) : (
         <Link
           href={`/matches/${room.id}`}
-          className="mt-1 rounded-lg border border-slate-700 py-2 text-center text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800"
+          className="mt-1 rounded-lg border border-amber-100/15 py-2 text-center text-sm font-medium text-slate-400 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           觀看對戰
         </Link>

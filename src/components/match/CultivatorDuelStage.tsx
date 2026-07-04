@@ -56,7 +56,7 @@ interface CultivatorDuelStageProps {
 
 // ─── Cultivator figure (pure CSS silhouette) ─────────────────────────────────
 
-function CultivatorFigure({
+export function CultivatorFigure({
   side,
   lit,
   ended,
@@ -82,7 +82,7 @@ function CultivatorFigure({
 
   return (
     <div
-      className={`relative mx-auto flex h-28 w-24 items-end justify-center transition-all duration-500 md:h-44 md:w-32 ${
+      className={`relative mx-auto flex h-28 w-24 items-end justify-center transition-all duration-500 md:h-40 md:w-32 lg:h-32 lg:w-28 xl:h-36 xl:w-32 2xl:h-40 ${
         ended ? "opacity-45 saturate-50" : lit ? "opacity-100" : "opacity-55 saturate-[0.6]"
       }`}
     >

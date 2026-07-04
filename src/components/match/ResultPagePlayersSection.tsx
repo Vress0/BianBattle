@@ -34,7 +34,7 @@ function PlayerCard({
 }) {
   if (!player) {
     return (
-      <div className="flex flex-col items-center rounded-xl border border-slate-800 bg-slate-900/50 p-4 text-center">
+      <div className="flex flex-col items-center rounded-xl border border-amber-100/12 bg-[#0a1020]/60 p-4 text-center">
         <p className="text-sm text-slate-500">（空缺）</p>
         <p className="text-xs text-slate-600">{player === null ? "" : ""}</p>
       </div>
@@ -47,7 +47,7 @@ function PlayerCard({
   const sideLabel = player.side === "pro" ? "正方" : "反方";
 
   return (
-    <div className="flex flex-col rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <div className="scroll-card flex flex-col rounded-xl p-4">
       <div className="flex items-center gap-3">
         <Avatar src={player.avatarUrl} name={displayName} size="md" />
         <div className="min-w-0">
@@ -69,7 +69,7 @@ function PlayerCard({
       </div>
       <button
         onClick={() => onViewInfo(player)}
-        className="mt-2 self-start text-xs text-indigo-400 transition-colors hover:text-indigo-300"
+        className="mt-2 self-start text-xs text-cyan-300 transition-colors hover:text-cyan-200"
       >
         查看資訊
       </button>
@@ -112,7 +112,7 @@ export default function ResultPagePlayersSection({ proPlayer, conPlayer }: Props
             <div className="mt-2">
               <button
                 onClick={() => setModalPlayer(null)}
-                className="w-full rounded-xl border border-slate-700 py-2.5 text-sm text-slate-400 transition-colors hover:bg-slate-800"
+                className="w-full rounded-xl border border-amber-100/15 py-2.5 text-sm text-slate-400 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
               >
                 關閉
               </button>

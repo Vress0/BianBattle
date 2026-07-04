@@ -56,8 +56,8 @@ export default function MatchResultPersonalPanel({
   const sideLabel = viewerSide === "pro" ? "正方" : "反方";
 
   return (
-    <section className="mt-5 rounded-2xl border border-indigo-900/60 bg-slate-900 p-6">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-indigo-300">
+    <section className="scroll-card mt-5 rounded-2xl p-6">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-amber-200/70">
         你的結果
       </h2>
 
@@ -78,7 +78,7 @@ export default function MatchResultPersonalPanel({
         </div>
         <div>
           <dt className="text-xs text-slate-500">是否計分</dt>
-          <dd className={`mt-0.5 ${isRated ? "text-indigo-300" : "text-slate-500"}`}>
+          <dd className={`mt-0.5 ${isRated ? "text-cyan-300" : "text-slate-500"}`}>
             {isRated ? "計入戰績" : "不計入戰績"}
           </dd>
         </div>
@@ -109,13 +109,13 @@ export default function MatchResultPersonalPanel({
       <div className="mt-5 flex flex-wrap gap-2">
         <Link
           href="/profile/history"
-          className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800"
+          className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           歷史戰績
         </Link>
         <Link
           href="/profile"
-          className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-800"
+          className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           個人資料
         </Link>

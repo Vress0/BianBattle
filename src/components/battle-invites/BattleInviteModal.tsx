@@ -139,19 +139,22 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+        className="scroll-card w-full max-w-md rounded-2xl p-6 shadow-2xl shadow-black/40"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── Form state ── */}
         {viewState === "form" && (
           <>
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">邀請 {targetNickname} 對戰</h2>
-              <button onClick={onClose} className="rounded p-1 text-slate-400 hover:text-white">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-200/70">發出戰帖</p>
+                <h2 className="serif-display mt-1 text-lg font-bold text-amber-50">邀請 {targetNickname} 對戰</h2>
+              </div>
+              <button onClick={onClose} className="rounded p-1 text-slate-400 hover:text-amber-50">
                 ✕
               </button>
             </div>
@@ -167,9 +170,9 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
                     className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                       mode === m
                         ? m === "debate"
-                          ? "border-indigo-600 bg-indigo-900/40 text-indigo-300"
+                          ? "border-cyan-300/45 bg-cyan-300/10 text-cyan-100"
                           : "border-amber-600 bg-amber-900/40 text-amber-300"
-                        : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-white"
+                        : "border-amber-100/15 text-slate-400 hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50"
                     }`}
                   >
                     {m === "debate" ? "⚖️ 辯論房" : "🔥 嘴砲房"}
@@ -185,7 +188,7 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
                 <button
                   onClick={pickRandom}
                   type="button"
-                  className="text-xs text-indigo-400 hover:text-indigo-300"
+                  className="text-xs text-amber-200/80 hover:text-amber-100"
                 >
                   隨機題目
                 </button>
@@ -196,7 +199,7 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="輸入辯題（最多 120 字）"
                 maxLength={120}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="ink-input w-full rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-300/55 focus:ring-1 focus:ring-cyan-400/30"
               />
               <p className="mt-1 text-right text-xs text-slate-600">{topic.length}/120</p>
             </div>
@@ -211,8 +214,8 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
                     onClick={() => setSidePick(s)}
                     className={`rounded-lg border py-2 text-sm transition-colors ${
                       sidePick === s
-                        ? "border-indigo-600 bg-indigo-900/40 text-indigo-300"
-                        : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-white"
+                        ? "border-amber-300/45 bg-amber-300/10 text-amber-100"
+                        : "border-amber-100/15 text-slate-400 hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50"
                     }`}
                   >
                     {s === "random" ? "隨機" : s === "pro" ? "正方" : "反方"}
@@ -230,9 +233,9 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
             <button
               onClick={handleSend}
               disabled={sending || !topic.trim()}
-              className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+              className="ink-button w-full rounded-lg py-2.5 text-sm font-semibold transition-all disabled:opacity-50"
             >
-              {sending ? "送出中…" : "送出邀請"}
+              {sending ? "送出中…" : "送出戰帖"}
             </button>
           </>
         )}
@@ -241,18 +244,18 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
         {viewState === "pending" && sentInvite && (
           <>
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">等待對方回應</h2>
+              <h2 className="serif-display text-lg font-bold text-amber-50">等待對方應戰</h2>
               <button
                 onClick={onClose}
                 title="關閉視窗（邀請仍有效）"
-                className="rounded p-1 text-slate-400 hover:text-white"
+                className="rounded p-1 text-slate-400 hover:text-amber-50"
               >
                 ✕
               </button>
             </div>
 
             {/* Invite summary */}
-            <div className="mb-5 space-y-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm">
+            <div className="mb-5 space-y-2 rounded-xl border border-amber-100/15 bg-[#0a1020]/80 px-4 py-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-400">對手</span>
                 <span className="font-medium text-white">{targetNickname}</span>
@@ -267,14 +270,14 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">你的立場</span>
-                <span className="font-medium text-indigo-300">{myRole}</span>
+                <span className="font-medium text-cyan-300">{myRole}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">對方立場</span>
                 <span className="text-slate-300">{theirRole}</span>
               </div>
               {timeLeft && (
-                <div className="flex justify-between border-t border-slate-700 pt-2">
+                <div className="flex justify-between border-t border-amber-100/10 pt-2">
                   <span className="text-slate-400">剩餘時間</span>
                   <span
                     className={`font-mono ${
@@ -317,7 +320,7 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
               </button>
               <button
                 onClick={onClose}
-                className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-slate-700"
+                className="rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50"
               >
                 關閉視窗
               </button>
@@ -338,7 +341,7 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
             </p>
             <button
               onClick={onClose}
-              className="mt-6 rounded-lg bg-slate-800 px-6 py-2 text-sm text-slate-300 hover:bg-slate-700"
+              className="mt-6 rounded-lg border border-amber-100/15 px-6 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
             >
               關閉
             </button>
@@ -352,7 +355,7 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
             <p className="mt-3 text-lg font-semibold text-white">邀請已取消</p>
             <button
               onClick={onClose}
-              className="mt-6 rounded-lg bg-slate-800 px-6 py-2 text-sm text-slate-300 hover:bg-slate-700"
+              className="mt-6 rounded-lg border border-amber-100/15 px-6 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
             >
               關閉
             </button>
@@ -372,13 +375,13 @@ export default function BattleInviteModal({ targetUserId, targetNickname, onClos
                   setViewState("form");
                   setTopic("");
                 }}
-                className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                className="ink-button flex-1 rounded-lg py-2 text-sm font-medium"
               >
                 重新邀請
               </button>
               <button
                 onClick={onClose}
-                className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700"
+                className="rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
               >
                 關閉
               </button>

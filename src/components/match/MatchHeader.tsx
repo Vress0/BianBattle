@@ -9,10 +9,10 @@ export default function MatchHeader({ match }: MatchHeaderProps) {
   const conTotal = match.scores.con.total;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+    <div className="scroll-card rounded-2xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm text-slate-400">
-          <span className="rounded bg-slate-800 px-2 py-0.5 font-mono font-semibold text-slate-300">
+          <span className="rounded border border-amber-100/10 bg-[#060a14] px-2 py-0.5 font-mono font-semibold text-slate-300">
             {match.mode}
           </span>
           {match.isRanked && (
@@ -20,7 +20,7 @@ export default function MatchHeader({ match }: MatchHeaderProps) {
               排位
             </span>
           )}
-          <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+          <span className="rounded border border-amber-100/10 bg-[#060a14] px-2 py-0.5 text-xs text-slate-400">
             {match.type === "debate" ? "辯論" : "嘴砲"}
           </span>
         </div>
@@ -35,7 +35,7 @@ export default function MatchHeader({ match }: MatchHeaderProps) {
 
       <div className="mt-5 flex items-center gap-4">
         <div className="flex-1 text-center">
-          <p className="text-3xl font-bold text-indigo-400">{proTotal}</p>
+          <p className="text-3xl font-bold text-cyan-300">{proTotal}</p>
           <p className="text-xs text-slate-500">正方得分</p>
         </div>
         <div className="text-slate-600">VS</div>
@@ -45,9 +45,9 @@ export default function MatchHeader({ match }: MatchHeaderProps) {
         </div>
       </div>
 
-      <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-slate-800">
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-[#060a14]">
         <div
-          className="bg-indigo-500 transition-all"
+          className="bg-cyan-400 transition-all"
           style={{ width: `${(proTotal / (proTotal + conTotal)) * 100}%` }}
         />
         <div className="flex-1 bg-rose-500" />

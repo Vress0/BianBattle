@@ -107,7 +107,7 @@ export default function NotificationsPageClient() {
         <p className="text-red-400">{fetchError ?? "載入失敗"}</p>
         <button
           onClick={fetchData}
-          className="mt-4 rounded-lg bg-slate-800 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700"
+          className="mt-4 rounded-lg border border-amber-100/15 px-4 py-2 text-sm text-slate-300 hover:bg-amber-100/[0.04] hover:text-amber-50"
         >
           重試
         </button>
@@ -127,7 +127,7 @@ export default function NotificationsPageClient() {
       )}
 
       {!hasNotifs && (
-        <div className="rounded-xl border border-dashed border-slate-700 py-16 text-center">
+        <div className="rounded-xl border border-dashed border-amber-100/20 py-16 text-center">
           <p className="text-slate-400">目前沒有通知。</p>
         </div>
       )}
@@ -178,7 +178,7 @@ export default function NotificationsPageClient() {
               return (
                 <div
                   key={fr.id}
-                  className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4"
+                  className="scroll-card flex items-center gap-3 rounded-xl p-4"
                 >
                   <Avatar src={fr.avatarUrl} name={name} size="md" />
                   <div className="min-w-0 flex-1">
@@ -189,14 +189,14 @@ export default function NotificationsPageClient() {
                     <button
                       onClick={() => handleFriendRespond(fr.id, "accept")}
                       disabled={busy}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                      className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-all hover:brightness-110 disabled:opacity-50"
                     >
                       {busyAccept ? "接受中…" : "接受"}
                     </button>
                     <button
                       onClick={() => handleFriendRespond(fr.id, "reject")}
                       disabled={busy}
-                      className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-slate-700 disabled:opacity-50"
+                      className="rounded-lg border border-amber-100/15 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:bg-amber-100/[0.04] hover:text-amber-50 disabled:opacity-50"
                     >
                       {busyReject ? "拒絕中…" : "拒絕"}
                     </button>

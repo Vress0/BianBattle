@@ -69,8 +69,8 @@ export default function RoomListClient({ mode, rooms }: RoomListClientProps) {
   const statusMap = useUserStatusRealtime(allPlayerIds);
 
   const isDebate = mode === "debate";
-  const accentBorder = isDebate ? "hover:border-indigo-700/60" : "hover:border-amber-700/60";
-  const accentText = isDebate ? "group-hover:text-indigo-300" : "group-hover:text-amber-300";
+  const accentBorder = isDebate ? "hover:border-cyan-300/40" : "hover:border-amber-700/60";
+  const accentText = isDebate ? "group-hover:text-cyan-300" : "group-hover:text-amber-300";
 
   const filtered = rooms
     .filter((r) => matchesFilter(r.status, filter))
@@ -90,9 +90,9 @@ export default function RoomListClient({ mode, rooms }: RoomListClientProps) {
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               filter === f.key
                 ? isDebate
-                  ? "bg-indigo-600 text-white"
-                  : "bg-amber-600 text-white"
-                : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                  ? "border border-cyan-300/35 bg-cyan-300/10 text-cyan-100"
+                  : "border border-amber-300/35 bg-amber-300/10 text-amber-100"
+                : "border border-amber-100/10 bg-[#0a1020]/75 text-slate-400 hover:border-amber-100/25 hover:bg-amber-100/[0.04] hover:text-amber-50"
             }`}
           >
             {f.label}
@@ -115,7 +115,7 @@ export default function RoomListClient({ mode, rooms }: RoomListClientProps) {
               <Link
                 key={room.id}
                 href={`/matches/${room.id}`}
-                className={`group rounded-xl border border-slate-800 bg-slate-900 p-4 transition-colors hover:bg-slate-800/60 ${accentBorder}`}
+                className={`scroll-card group rounded-xl p-4 transition-colors hover:bg-amber-100/[0.035] ${accentBorder}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className={`font-semibold text-white line-clamp-1 ${accentText}`}>

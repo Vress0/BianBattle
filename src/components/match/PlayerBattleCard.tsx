@@ -41,7 +41,7 @@ interface Props {
 }
 
 const SIDE_CONFIG = {
-  pro: { label: "正方", icon: "⚖️", borderClass: "border-indigo-900/60", labelClass: "text-indigo-400" },
+  pro: { label: "正方", icon: "⚖️", borderClass: "border-cyan-400/30", labelClass: "text-cyan-300" },
   con: { label: "反方", icon: "🛡️", borderClass: "border-slate-700/60", labelClass: "text-slate-400" },
 } as const;
 
@@ -62,7 +62,7 @@ export default function PlayerBattleCard({
   if (!player) {
     return (
       <div
-        className={`flex min-h-[148px] flex-col items-center justify-center gap-2 rounded-xl border ${config.borderClass} bg-slate-900 p-4 text-center`}
+        className={`flex min-h-[148px] flex-col items-center justify-center gap-2 rounded-xl border ${config.borderClass} bg-[#0a1020]/85 p-4 text-center`}
       >
         <p className={`text-xs font-semibold uppercase tracking-widest ${config.labelClass}`}>
           {config.icon} {config.label}
@@ -79,7 +79,7 @@ export default function PlayerBattleCard({
 
   return (
     <div
-      className={`flex flex-col items-center gap-2.5 rounded-xl border ${config.borderClass} bg-slate-900 p-4`}
+      className={`flex flex-col items-center gap-2.5 rounded-xl border ${config.borderClass} bg-[#0a1020]/85 p-4`}
     >
       <p className={`text-xs font-semibold uppercase tracking-widest ${config.labelClass}`}>
         {config.icon} {config.label}
@@ -91,7 +91,7 @@ export default function PlayerBattleCard({
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           <p className="font-semibold text-white">
             {name}
-            {isCurrentUser && <span className="ml-1.5 text-xs text-indigo-400">（你）</span>}
+            {isCurrentUser && <span className="ml-1.5 text-xs text-cyan-300">（你）</span>}
           </p>
           <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="xs" />
         </div>
@@ -134,7 +134,7 @@ export default function PlayerBattleCard({
       {onViewProfile && (
         <button
           onClick={onViewProfile}
-          className="mt-0.5 text-xs text-slate-500 transition-colors hover:text-indigo-400"
+          className="mt-0.5 text-xs text-slate-500 transition-colors hover:text-cyan-300"
         >
           查看資料
         </button>

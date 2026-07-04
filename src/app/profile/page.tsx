@@ -245,7 +245,7 @@ export default async function ProfilePage() {
           </div>
 
           {/* 統計 */}
-          <div className="mt-6 grid grid-cols-2 divide-x divide-slate-800 text-center sm:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 divide-x divide-amber-100/10 text-center sm:grid-cols-4">
             <div className="py-2">
               <p className="text-2xl font-bold text-white">{totalGames}</p>
               <p className="text-xs text-slate-500">總場次</p>
@@ -268,7 +268,7 @@ export default async function ProfilePage() {
 
           {/* 最近戰績 O/X */}
           {recentResults.length > 0 && (
-            <div className="mt-5 border-t border-slate-800 pt-4">
+            <div className="mt-5 border-t border-amber-100/10 pt-4">
               <p className="mb-2 text-xs font-medium text-slate-500">最近戰績</p>
               <RecentResultsStrip results={recentResults} />
             </div>
@@ -287,7 +287,7 @@ export default async function ProfilePage() {
             <h2 className="text-lg font-semibold text-white">最近 10 場對戰紀錄</h2>
             <Link
               href="/profile/history"
-              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+              className="rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition-colors hover:border-cyan-200/50 hover:bg-cyan-300/15"
             >
               查看全部歷史戰績
             </Link>
@@ -302,7 +302,7 @@ export default async function ProfilePage() {
                 <Link
                   key={match.id}
                   href={`/matches/${match.id}/result`}
-                  className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 transition-colors hover:border-slate-700 hover:bg-slate-800/60"
+                  className="scroll-card flex items-center gap-3 rounded-xl p-4 transition-colors hover:border-amber-100/25 hover:bg-amber-100/[0.035]"
                 >
                   <span
                     className={`inline-flex w-12 shrink-0 items-center justify-center gap-0.5 rounded-lg py-1 text-xs font-bold ${getResultBgClass(match.resultKey)} ${getResultSymbolClass(match.resultKey)}`}
@@ -332,18 +332,18 @@ export default async function ProfilePage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-700 py-14 text-center">
+            <div className="rounded-xl border border-dashed border-amber-100/20 py-14 text-center">
               <p className="mb-4 text-slate-500">還沒有對戰紀錄，去開一場辯論吧！</p>
               <div className="flex justify-center gap-3">
                 <Link
                   href="/rooms/debate"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+                  className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"
                 >
                   前往辯論房
                 </Link>
                 <Link
                   href="/rooms/banter"
-                  className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-500"
+                  className="rounded-lg bg-gradient-to-r from-amber-600 to-rose-700 px-4 py-2 text-sm font-semibold text-amber-50 transition-all hover:brightness-110"
                 >
                   前往嘴砲房
                 </Link>
@@ -358,7 +358,7 @@ export default async function ProfilePage() {
 
 function DebateRankCard({ rank, mmr }: { rank: DebateRankInfo; mmr: number }) {
   return (
-    <div className={`rounded-2xl border ${rank.borderClass} bg-slate-900 p-5`}>
+    <div className={`rounded-2xl border ${rank.borderClass} bg-[#0a1020]/85 p-5 shadow-xl shadow-black/20`}>
       <div className="flex items-center gap-2 text-sm text-slate-400">
         <span>⚖️</span>
         <span>論道境界</span>
@@ -377,7 +377,7 @@ function DebateRankCard({ rank, mmr }: { rank: DebateRankInfo; mmr: number }) {
 
 function BanterRankCard({ rank, mmr }: { rank: BanterRankInfo; mmr: number }) {
   return (
-    <div className={`rounded-2xl border ${rank.borderClass} bg-slate-900 p-5`}>
+    <div className={`rounded-2xl border ${rank.borderClass} bg-[#0a1020]/85 p-5 shadow-xl shadow-black/20`}>
       <div className="flex items-center gap-2 text-sm text-slate-400">
         <span>🔥</span>
         <span>修嘴境界</span>

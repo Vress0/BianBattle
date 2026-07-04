@@ -34,7 +34,7 @@ export default function Avatar({ src, name, size = "md" }: AvatarProps) {
 
   return (
     <div
-      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-indigo-900 font-bold text-white`}
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full border border-amber-100/20 bg-gradient-to-br from-cyan-900/80 to-[#0a1020] font-bold text-amber-50`}
     >
       {name.charAt(0).toUpperCase()}
     </div>

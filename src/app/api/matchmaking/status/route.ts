@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { sendInvitesForTicket } from "@/lib/matchmaking-invites";
+import { applyRandomTopicToAutoMatch } from "@/lib/debate-topics";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,7 @@ export async function GET(request: NextRequest) {
       .update({ consumed_at: nowIso, updated_at: nowIso })
       .eq("id", matchedTicket.id)
       .is("consumed_at", null);
+    await applyRandomTopicToAutoMatch(admin, matchedTicket.matched_match_id as string, mode);
     return NextResponse.json({ ok: true, status: "matched", matchId: matchedTicket.matched_match_id });
   }
 

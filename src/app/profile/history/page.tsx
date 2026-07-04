@@ -34,8 +34,8 @@ export default async function HistoryPage() {
 
   if (playerError) {
     return (
-      <main className="min-h-screen bg-slate-950">
-        <div className="mx-auto max-w-4xl px-4 py-12">
+      <main className="ink-mist-bg min-h-screen bg-slate-950">
+        <div className="relative mx-auto max-w-4xl px-4 py-12">
           <PageHeader />
           <div className="mt-8 rounded-xl border border-red-900/50 bg-red-950/20 py-14 text-center">
             <p className="text-red-400">讀取歷史戰績失敗，請稍後再試。</p>
@@ -47,21 +47,21 @@ export default async function HistoryPage() {
 
   if (!myPlayerRows || myPlayerRows.length === 0) {
     return (
-      <main className="min-h-screen bg-slate-950">
-        <div className="mx-auto max-w-4xl px-4 py-12">
+      <main className="ink-mist-bg min-h-screen bg-slate-950">
+        <div className="relative mx-auto max-w-4xl px-4 py-12">
           <PageHeader />
-          <div className="mt-8 rounded-xl border border-dashed border-slate-700 py-16 text-center">
+          <div className="mt-8 rounded-xl border border-dashed border-amber-100/20 py-16 text-center">
             <p className="mb-2 text-slate-400">還沒有任何對戰紀錄</p>
             <div className="mt-4 flex justify-center gap-3">
               <Link
                 href="/rooms/debate"
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+                className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"
               >
                 建立辯論房
               </Link>
               <Link
                 href="/rooms/banter"
-                className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-500"
+                className="rounded-lg bg-gradient-to-r from-amber-600 to-rose-700 px-4 py-2 text-sm font-semibold text-amber-50 transition-all hover:brightness-110"
               >
                 建立嘴砲房
               </Link>
@@ -87,8 +87,8 @@ export default async function HistoryPage() {
 
   if (matchesError) {
     return (
-      <main className="min-h-screen bg-slate-950">
-        <div className="mx-auto max-w-4xl px-4 py-12">
+      <main className="ink-mist-bg min-h-screen bg-slate-950">
+        <div className="relative mx-auto max-w-4xl px-4 py-12">
           <PageHeader />
           <div className="mt-8 rounded-xl border border-red-900/50 bg-red-950/20 py-14 text-center">
             <p className="text-red-400">讀取歷史戰績失敗，請稍後再試。</p>
@@ -207,8 +207,8 @@ export default async function HistoryPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950">
-      <div className="mx-auto max-w-4xl px-4 py-12">
+    <main className="ink-mist-bg min-h-screen bg-slate-950">
+      <div className="relative mx-auto max-w-4xl px-4 py-12">
         <PageHeader />
         <div className="mt-8">
           <HistoryPageClient userId={user.id} profile={profile} matches={historyMatches} />
@@ -221,10 +221,11 @@ export default async function HistoryPage() {
 function PageHeader() {
   return (
     <>
-      <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-indigo-400">
-        MATCH HISTORY
+      <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/85">
+        戰績卷宗・MATCH HISTORY
       </div>
-      <h1 className="text-3xl font-bold text-white md:text-4xl">歷史戰績</h1>
+      <h1 className="serif-display text-3xl font-bold text-amber-50 md:text-4xl">歷史戰績</h1>
+      <div className="gold-divider mt-3 w-24" />
       <p className="mt-2 text-slate-400">查看你的所有 BianBattle 對局紀錄。</p>
     </>
   );

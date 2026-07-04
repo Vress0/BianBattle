@@ -15,21 +15,27 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "請先登入" }, { status: 401 });
   }
 
-  const mode = request.nextUrl.searchParams.get("mode") ?? "";
-  if (mode !== "debate" && mode !== "banter") {
+  const mode = request.nextUrl.searchParams.get("mode");
+  if (mode !== null && mode !== "debate" && mode !== "banter") {
     return NextResponse.json({ error: "模式不正確" }, { status: 400 });
   }
 
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();
 
-  const { data: invites } = await admin
+  let query = admin
     .from("matchmaking_invites")
-    .select("id, mode, inviter_user_id, inviter_mmr, created_at, expires_at")
+    .select("id, mode, format, status, inviter_user_id, inviter_mmr, created_at, expires_at, matched_match_id")
     .eq("invitee_user_id", user.id)
-    .eq("mode", mode)
     .eq("status", "pending")
-    .gt("expires_at", nowIso)
+    .gt("expires_at", nowIso);
+
+  if (mode) {
+    query = query.eq("mode", mode);
+  }
+
+  const { data: invites } = await query
+    .order("expires_at", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(5);
 
@@ -64,14 +70,22 @@ export async function GET(request: NextRequest) {
       return {
         id: i.id,
         mode: i.mode,
+        format: i.format,
+        status: i.status,
+        expires_at: i.expires_at,
+        matched_match_id: i.matched_match_id,
+        inviter_user_id: i.inviter_user_id,
         inviterUserId: i.inviter_user_id,
         inviterNickname: prof?.nickname ?? (i.inviter_user_id as string).slice(0, 8),
         inviterAvatarUrl: prof?.avatarUrl ?? null,
         adminBadge: adminBadges[i.inviter_user_id as string] ?? null,
+        inviterAdminBadge: adminBadges[i.inviter_user_id as string] ?? null,
         inviterMmr: i.inviter_mmr,
         inviterWins: prof?.wins ?? 0,
         inviterLosses: prof?.losses ?? 0,
         expiresAt: i.expires_at,
+        matchedMatchId: i.matched_match_id,
+        isRated: true,
       };
     }),
   });

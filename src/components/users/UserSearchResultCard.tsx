@@ -51,12 +51,12 @@ export default function UserSearchResultCard({ result, viewerId }: Props) {
       : "bg-slate-600";
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <div className="scroll-card rounded-xl p-4">
       <div className="flex items-center gap-3">
         <div className="relative shrink-0">
           <Avatar src={result.avatar_url} name={name} size="md" />
           <span
-            className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-slate-900 ${statusColor}`}
+            className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0a1020] ${statusColor}`}
           />
         </div>
         <div className="min-w-0 flex-1">

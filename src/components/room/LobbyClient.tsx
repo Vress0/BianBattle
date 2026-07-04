@@ -79,7 +79,7 @@ const XIANXIA_STATUS_LABELS: Record<string, string> = {
 function statusBadgeClass(status: string): string {
   if (status === "active") return "border border-emerald-400/25 bg-emerald-500/10 text-emerald-300";
   if (status === "waiting") return "border border-amber-300/25 bg-amber-400/10 text-amber-200";
-  return "border border-slate-700/50 bg-slate-800/80 text-slate-400";
+  return "border border-amber-100/10 bg-[#0a1020]/80 text-slate-400";
 }
 
 function statusSubtext(room: LobbyRoomEntry, isDebate: boolean): string | null {
@@ -225,7 +225,7 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
     const pad = size === "sm" ? "px-3.5 py-1.5" : "px-4 py-2.5";
     return variant === "primary"
       ? `rounded-lg ${pad} text-xs font-semibold transition-colors ${accent.primaryBtn}`
-      : `rounded-lg border border-slate-700 ${pad} text-xs font-medium text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white`;
+      : `rounded-lg border border-amber-100/15 ${pad} text-xs font-medium text-slate-300 transition-colors hover:border-amber-100/35 hover:bg-amber-100/[0.04] hover:text-amber-50`;
   };
 
   const statusDot = (userId: string | null) => {
@@ -312,10 +312,10 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
               title={f.disabled ? f.hint : undefined}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 f.disabled
-                  ? "cursor-not-allowed bg-slate-900 text-slate-600"
+                  ? "cursor-not-allowed border border-amber-100/10 bg-[#060a14] text-slate-600"
                   : filter === f.key
                     ? accent.tabActive
-                    : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+                    : "border border-amber-100/10 bg-[#0a1020]/75 text-slate-400 hover:border-amber-100/25 hover:bg-amber-100/[0.04] hover:text-amber-50"
               }`}
             >
               {f.label}
@@ -350,7 +350,7 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
                     return (
                       <div
                         key={room.id}
-                        className={`grid grid-cols-[minmax(0,2fr)_minmax(0,1.7fr)_auto_minmax(90px,auto)_auto] items-center gap-3 border-l-2 border-transparent bg-[#0a1020] px-4 py-3 transition-colors hover:bg-slate-800/50 ${accent.rowHover}`}
+                        className={`grid grid-cols-[minmax(0,2fr)_minmax(0,1.7fr)_auto_minmax(90px,auto)_auto] items-center gap-3 border-l-2 border-transparent bg-[#0a1020] px-4 py-3 transition-colors hover:bg-amber-100/[0.035] ${accent.rowHover}`}
                       >
                         <div className="min-w-0">
                           <Link
@@ -465,8 +465,8 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
               />
             )}
             {createOpen && !currentUserId && (
-              <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-center text-sm text-slate-400">
-                <Link href="/auth/login" className="text-indigo-400 hover:underline">
+              <div className="scroll-card rounded-xl p-4 text-center text-sm text-slate-400">
+                <Link href="/auth/login" className="text-cyan-300 hover:underline">
                   登入
                 </Link>
                 後即可建立房間。
