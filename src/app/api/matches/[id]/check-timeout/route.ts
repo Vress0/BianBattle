@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { settleMatch } from "@/lib/match-settlement";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { isInGracePeriod, opposedSide } from "@/lib/match-rules";
 
 export async function POST(
@@ -8,11 +11,19 @@ export async function POST(
 ) {
   const { id: matchId } = await params;
 
+  // Same contract as advance-phase: any logged-in viewer may poke; the
+  // outcome is decided purely from DB state + server time.
+  const supabase = await createClient();
+  const user = await getCurrentUserSafe(supabase);
+  if (!user) {
+    return NextResponse.json({ error: "請先登入" }, { status: 401 });
+  }
+
   const admin = createAdminClient();
 
   const { data: match } = await admin
     .from("matches")
-    .select("id, status, started_at, ended_at, mode")
+    .select("*")
     .eq("id", matchId)
     .single();
 
@@ -55,7 +66,8 @@ export async function POST(
       ended_at: nowIso,
       ended_reason: "timeout",
       winner_side: winnerSide,
-      is_rated: true,
+      // is_rated keeps its creation value; AI practice never counts.
+      ...(match.has_ai ? { is_rated: false } : {}),
       updated_at: nowIso,
     })
     .eq("id", matchId)
@@ -72,7 +84,6 @@ export async function POST(
     .update({ forfeited_at: nowIso })
     .eq("id", forfeiter.id);
 
-  // Update stats
   const { data: winnerPlayer } = await admin
     .from("match_players")
     .select("user_id")
@@ -80,33 +91,23 @@ export async function POST(
     .eq("side", winnerSide)
     .maybeSingle();
 
-  const playerIds = [forfeiter.user_id, ...(winnerPlayer ? [winnerPlayer.user_id] : [])];
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, wins, losses")
-    .in("id", playerIds);
-
-  for (const profile of profiles ?? []) {
-    if (profile.id === forfeiter.user_id) {
-      await admin
-        .from("profiles")
-        .update({ losses: (profile.losses ?? 0) + 1 })
-        .eq("id", profile.id);
-    } else {
-      await admin
-        .from("profiles")
-        .update({ wins: (profile.wins ?? 0) + 1 })
-        .eq("id", profile.id);
-    }
-  }
+  const playerIds = [forfeiter.user_id, winnerPlayer?.user_id].filter((v): v is string => typeof v === "string");
+  // Atomic, exactly-once settlement (see src/lib/match-settlement.ts).
+  await settleMatch(
+    admin,
+    matchId,
+    match.has_ai
+      ? undefined
+      : {
+          winnerUserId: typeof winnerPlayer?.user_id === "string" ? winnerPlayer.user_id : null,
+          loserUserId: typeof forfeiter.user_id === "string" ? forfeiter.user_id : null,
+        }
+  );
 
   await admin.from("match_typing_status").delete().eq("match_id", matchId);
 
   // Clear status for both players — match ended by timeout
-  const allPlayerIds = [
-    forfeiter.user_id,
-    ...(winnerPlayer ? [winnerPlayer.user_id] : []),
-  ];
+  const allPlayerIds = playerIds;
   for (const uid of allPlayerIds) {
     await admin.from("user_statuses").upsert(
       { user_id: uid, status: "online", current_match_id: null, current_mode: null, last_seen_at: nowIso, updated_at: nowIso },

@@ -4,15 +4,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { advanceDebatePhaseIfExpired } from "@/lib/debate-engine";
 import { isApiMessageType } from "@/lib/message-types";
+import { assertUserCanInteract } from "@/lib/moderation";
+import { canSpeakInPhase, resolveMatchPhases, turnSideAfterMessage } from "@/lib/debate-formats";
 
 export const dynamic = "force-dynamic";
 
 const MAX_CONTENT_LENGTH = 2000;
 
-// POST /api/matches/[id]/messages  { content }
+// POST /api/matches/[id]/messages  { content, messageType? }
 // Server-side turn enforcement: in debate mode only the current_turn_side may
-// post, and only before phase_deadline_at. Client `disabled` states are UX
-// sugar — this route is the actual gate.
+// post, only in a speaking phase, and only before phase_deadline_at. In
+// cross-examination the floor passes to the other side after each message.
+// Client `disabled` states are UX sugar — this route is the actual gate.
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -24,6 +27,11 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: "請先登入" }, { status: 401 });
   }
+
+  // Service-role inserts bypass the RLS "mm_block_suspended" policy, so the
+  // moderation check must happen here.
+  const modCheck = await assertUserCanInteract(user.id);
+  if (!modCheck.ok) return NextResponse.json({ error: modCheck.error }, { status: 403 });
 
   let content: string;
   let messageType: string | null = null;
@@ -51,7 +59,7 @@ export async function POST(
   const [{ data: match }, { data: player }] = await Promise.all([
     admin
       .from("matches")
-      .select("id, status, mode, current_phase, current_turn_side, phase_index, phase_deadline_at, ended_at")
+      .select("*") // phase_config when migrated; absent → classic flow
       .eq("id", matchId)
       .single(),
     admin
@@ -74,6 +82,7 @@ export async function POST(
 
   let messagePhase: string | null = null;
   let messageRound = 1;
+  let alternatingPhase: ReturnType<typeof resolveMatchPhases>[number] | null = null;
 
   // Debate turn enforcement — matches activated before the phase migration
   // have current_phase=null and stay free-form (legacy carve-out).
@@ -84,15 +93,47 @@ export async function POST(
       await advanceDebatePhaseIfExpired(admin, matchId);
       return NextResponse.json({ error: "本回合時間已到" }, { status: 409 });
     }
-    if (match.current_turn_side !== player.side) {
+    const phase = resolveMatchPhases(match.phase_config)[(match.phase_index as number) ?? 0];
+    if (phase?.kind === "prep") {
+      return NextResponse.json({ error: "準備階段不開放發言" }, { status: 403 });
+    }
+    if (!phase || !canSpeakInPhase(phase, match.current_turn_side as string | null, player.side as "pro" | "con")) {
       return NextResponse.json({ error: "目前不是你的發言回合" }, { status: 403 });
     }
     messagePhase = (match.current_phase as string | null) ?? null;
     messageRound = ((match.phase_index as number) ?? 0) + 1;
+    alternatingPhase = phase.alternating ? phase : null;
   }
   // banter: free-for-all — any active participant may post at any time.
 
   const nowIso = new Date().toISOString();
+
+  // Cross-examination: claim the floor BEFORE inserting. The conditional
+  // update (still this phase, still my floor, deadline not passed) succeeds
+  // for exactly one request, so two concurrent sends — or a send racing the
+  // phase clock — cannot both land. Losers get 409 and nothing is written.
+  let floorClaimed = false;
+  if (alternatingPhase) {
+    let claim = admin
+      .from("matches")
+      .update({
+        current_turn_side: turnSideAfterMessage(alternatingPhase, player.side as "pro" | "con"),
+        updated_at: nowIso,
+      })
+      .eq("id", matchId)
+      .eq("status", "active")
+      .eq("phase_index", match.phase_index as number)
+      .eq("current_turn_side", player.side);
+    if (match.phase_deadline_at) claim = claim.gt("phase_deadline_at", nowIso);
+    const { data: flipped, error: flipErr } = await claim.select("id");
+    if (flipErr) {
+      return NextResponse.json({ error: "發送失敗，請稍後再試" }, { status: 500 });
+    }
+    if (!flipped || flipped.length === 0) {
+      return NextResponse.json({ error: "發言權已轉移或本回合已結束" }, { status: 409 });
+    }
+    floorClaimed = true;
+  }
 
   const { error: insertError } = await admin.from("match_messages").insert({
     match_id: matchId,
@@ -105,6 +146,16 @@ export async function POST(
   });
 
   if (insertError) {
+    if (floorClaimed) {
+      // Give the floor back — only if nothing else changed meanwhile.
+      await admin
+        .from("matches")
+        .update({ current_turn_side: player.side, updated_at: new Date().toISOString() })
+        .eq("id", matchId)
+        .eq("status", "active")
+        .eq("phase_index", match.phase_index as number)
+        .eq("current_turn_side", turnSideAfterMessage(alternatingPhase!, player.side as "pro" | "con"));
+    }
     return NextResponse.json({ error: "發送失敗，請稍後再試" }, { status: 500 });
   }
 

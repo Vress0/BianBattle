@@ -19,6 +19,7 @@ function isProtectedPath(pathname: string): boolean {
     "/admin",
     "/ranked",
     "/rooms",
+    "/practice",
   ];
   return blocked.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }

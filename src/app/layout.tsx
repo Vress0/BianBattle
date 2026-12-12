@@ -7,6 +7,7 @@ import StatusHeartbeat from "@/components/status/StatusHeartbeat";
 import ModerationWatcher from "@/components/moderation/ModerationWatcher";
 import GlobalInviteListener from "@/components/matchmaking/GlobalInviteListener";
 import GlobalPresenceHeartbeat from "@/components/matchmaking/GlobalPresenceHeartbeat";
+import { REDUCE_MOTION_BOOT_SCRIPT } from "@/components/ui/MotionToggle";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -21,7 +22,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "BianBattle",
   description:
-    "真人線上辯論配對平台，支援辯論房、嘴砲房、排位賽、1v1、3v3、5v5 對戰。AI 擔任主持人、裁判與賽後分析教練。",
+    "線上一對一辯論平台：與 AI 辯手對練、真人配對與排位賽。AI 擔任對手、裁判與賽後教練。",
   keywords: [
     "BianBattle",
     "線上辯論",
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "BianBattle｜線上辯論配對平台",
     description:
-      "真人線上辯論配對平台，支援辯論房、嘴砲房、排位賽、1v1、3v3、5v5 對戰。AI 擔任主持人、裁判與賽後分析教練。",
+      "線上一對一辯論平台：與 AI 辯手對練、真人配對與排位賽。AI 擔任對手、裁判與賽後教練。",
     url: "https://bianbattle.com",
     siteName: "BianBattle",
     locale: "zh_TW",
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "BianBattle｜線上辯論配對平台",
     description:
-      "真人線上辯論配對平台，支援辯論房、嘴砲房、排位賽、1v1、3v3、5v5 對戰。AI 擔任主持人、裁判與賽後分析教練。",
+      "線上一對一辯論平台：與 AI 辯手對練、真人配對與排位賽。AI 擔任對手、裁判與賽後教練。",
   },
   metadataBase: new URL("https://bianbattle.com"),
   manifest: "/site.webmanifest",
@@ -72,7 +73,12 @@ export default function RootLayout({
     <html
       lang="zh-TW"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Applies the saved 減少動畫 preference before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: REDUCE_MOTION_BOOT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col overflow-x-hidden bg-slate-950 text-white">
         <Navbar />
         <ModerationWatcher />

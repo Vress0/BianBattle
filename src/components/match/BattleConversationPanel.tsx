@@ -10,12 +10,16 @@ import { messageTypeLabel } from "@/lib/message-types";
 import type { PublicAdminBadge } from "@/lib/admin-public";
 
 // 論戰書簡 — the conversation is the hero of the match room. Tall scroll
-// area, side-tinted slips, own messages right / opponent left, auto-scroll
-// to the newest strike.
+// area, side-tinted slips, auto-scroll to the newest strike. Slips sit on the
+// same side as their player's panel (正方 left, 反方 right) for everyone, so
+// your avatar in the log is on the same side as your seat.
 
 export interface ConversationMessage {
   id: string;
-  user_id: string;
+  /** null for AI speeches */
+  user_id: string | null;
+  is_ai?: boolean;
+  ai_provider?: string | null;
   side: string;
   content: string;
   phase: string | null;
@@ -28,7 +32,6 @@ export interface ConversationMessage {
 interface BattleConversationPanelProps {
   messages: ConversationMessage[];
   currentUserId: string | null;
-  isParticipant: boolean;
   adminBadges: Record<string, PublicAdminBadge>;
   lastMsgId: string | null;
   urgent: boolean;
@@ -42,7 +45,6 @@ const SIDE_LABELS: Record<string, string> = { pro: "正方", con: "反方" };
 export default function BattleConversationPanel({
   messages,
   currentUserId,
-  isParticipant,
   adminBadges,
   lastMsgId,
   urgent,
@@ -78,9 +80,10 @@ export default function BattleConversationPanel({
           <div className="space-y-3">
             {messages.map((msg) => {
               const isOwn = !!currentUserId && msg.user_id === currentUserId;
-              const alignRight = isParticipant ? isOwn : msg.side === "con";
+              const alignRight = msg.side === "con";
               const sideLabel = SIDE_LABELS[msg.side] ?? "未知";
-              const senderName = isOwn ? "你" : (msg.nickname ?? msg.user_id.slice(0, 8));
+              const senderName = isOwn ? "你" : (msg.nickname ?? msg.user_id?.slice(0, 8) ?? "—");
+              const badge = msg.user_id ? adminBadges[msg.user_id] : undefined;
               const strikeLabel = messageTypeLabel(msg.message_type) ?? getPhaseLabel(msg.phase);
 
               return (
@@ -106,11 +109,19 @@ export default function BattleConversationPanel({
                   >
                     <p className={`mb-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400 ${alignRight ? "justify-end text-right" : "justify-start text-left"}`}>
                       <span>{senderName}</span>
-                      <AdminBadge
-                        role={adminBadges[msg.user_id]?.role}
-                        title={adminBadges[msg.user_id]?.title}
-                        size="xs"
-                      />
+                      <AdminBadge role={badge?.role} title={badge?.title} size="xs" />
+                      {msg.is_ai && (
+                        <span
+                          className={`rounded px-1 py-px text-[9px] font-bold ${
+                            msg.ai_provider === "mock"
+                              ? "border border-rose-300/50 bg-rose-500/15 text-rose-100"
+                              : "border border-cyan-300/40 bg-cyan-500/10 text-cyan-100"
+                          }`}
+                          title={msg.ai_provider === "mock" ? "MOCK 測試發言，非真實 AI" : "AI 生成發言"}
+                        >
+                          {msg.ai_provider === "mock" ? "MOCK" : "AI"}
+                        </span>
+                      )}
                       <span>· {sideLabel} · {formatShortTime(msg.created_at)}</span>
                       {strikeLabel && <span className="text-amber-200/60"> · 「{strikeLabel}」</span>}
                     </p>

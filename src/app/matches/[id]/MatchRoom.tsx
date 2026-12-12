@@ -20,17 +20,24 @@ import { useUserStatusRealtime, type StatusMap } from "@/hooks/useUserStatusReal
 import { GRACE_PERIOD_SECONDS } from "@/lib/match-rules";
 import type { UserMatchResultKey } from "@/lib/match-display";
 import DebateTimerPanel from "@/components/match/DebateTimerPanel";
-import { DEBATE_PHASE_COUNT } from "@/lib/debate-phases";
+import { canYieldPhase, describeYieldAction, resolveMatchPhases } from "@/lib/debate-formats";
 import { ACTION_TO_MESSAGE_TYPE } from "@/lib/message-types";
 import type { PublicAdminBadge } from "@/lib/admin-public";
 import { useSpeechRecognitionInput } from "@/hooks/useSpeechRecognitionInput";
+import { usePhaseClock } from "@/hooks/usePhaseClock";
+import { isImeEnter } from "@/hooks/useImeEnterGuard";
+import { useAiTurnPoller } from "@/hooks/useAiTurnPoller";
 import RankIcon from "@/components/brand/RankIcon";
 import { getRankFromMmr } from "@/lib/rank";
 
 // ─── Prop types ──────────────────────────────────────────────────────────────
 
 interface PlayerInfo {
-  user_id: string;
+  /** null for an AI seat */
+  user_id: string | null;
+  is_ai: boolean;
+  /** "gemini" | "openai" | "mock" for AI seats (for the MOCK label) */
+  ai_provider: string | null;
   nickname: string | null;
   disconnected_at: string | null;
   forfeit_deadline_at: string | null;
@@ -48,7 +55,7 @@ interface MatchRoomProps {
     | "id" | "title" | "mode" | "status" | "topic" | "pro_position" | "con_position"
     | "started_at" | "ended_at" | "ended_reason" | "winner_side" | "is_rated"
     | "current_phase" | "current_turn_side" | "phase_index" | "phase_started_at" | "phase_deadline_at"
-  >;
+  > & { phase_config: unknown; has_ai: boolean };
   proPlayer: PlayerInfo | null;
   conPlayer: PlayerInfo | null;
   proRecentResults: UserMatchResultKey[];
@@ -57,7 +64,14 @@ interface MatchRoomProps {
   conModerationStatus?: PublicModerationStatus;
   initialStatuses: StatusMap;
   adminBadges: Record<string, PublicAdminBadge>;
-  messages: (Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "phase" | "message_type" | "created_at" | "nickname"> & { avatarUrl: string | null })[];
+  messages: (Omit<Pick<DbMatchMessage, "id" | "user_id" | "side" | "content" | "round" | "phase" | "message_type" | "created_at" | "nickname">, "user_id"> & {
+    user_id: string | null;
+    avatarUrl: string | null;
+    is_ai: boolean;
+    ai_provider: string | null;
+  })[];
+  /** 人機嘴砲 progress (server-computed); null for every other match. */
+  banterAi?: { rounds: number; aiLines: number; awaitingAi: boolean } | null;
   currentUserId: string | null;
 }
 
@@ -92,8 +106,6 @@ const TYPING_IDLE_MS = 2500;
 const TYPING_STALE_MS = 5000;
 const TYPING_POLL_MS = 2000;
 const TIMEOUT_CHECK_MS = 10000;
-const PHASE_ADVANCE_POLL_MS = 2500;
-const PHASE_TICK_MS = 250;
 const MATCH_PRESENCE_HEARTBEAT_MS = 20_000;
 const SPECTATOR_POLL_MS = 10_000;
 const PUSH_TO_TALK_KEY = "bianbattle_push_to_talk_enabled";
@@ -102,9 +114,12 @@ const PUSH_TO_TALK_KEY = "bianbattle_push_to_talk_enabled";
 function endedBannerText(
   status: string,
   endedReason: string | null,
-  winnerSide: string | null
+  winnerSide: string | null,
+  mode: string
 ): string | null {
   if (status !== "finished" && status !== "cancelled") return null;
+  // Banter practice that ran all its rounds shares the DB reason with debate.
+  if (mode === "banter" && endedReason === "debate_finished") return "嘴砲已收尾，等待天機判官修嘴裁決（練習不計戰績）。";
   const winner = winnerSide === "pro" ? "正方" : winnerSide === "con" ? "反方" : null;
   const loser = winnerSide === "pro" ? "反方" : winnerSide === "con" ? "正方" : null;
   switch (endedReason) {
@@ -242,6 +257,7 @@ export default function MatchRoom({
   initialStatuses,
   adminBadges,
   messages,
+  banterAi = null,
   currentUserId,
 }: MatchRoomProps) {
   const router = useRouter();
@@ -256,6 +272,7 @@ export default function MatchRoom({
   const [pushToTalkHolding, setPushToTalkHolding] = useState(false);
   const [pushToTalkNotice, setPushToTalkNotice] = useState<string | null>(null);
   const [isComposingMessage, setIsComposingMessage] = useState(false);
+  const compositionEndedAtRef = useRef(0);
   const [actionLoading, setActionLoading] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -286,10 +303,6 @@ export default function MatchRoom({
   const [graceLeft, setGraceLeft] = useState<number | null>(null);
 
   // Debate phase countdown — null until first tick (hydration-safe)
-  const [debateSecondsLeft, setDebateSecondsLeft] = useState<number | null>(null);
-  const [isAdvancing, setIsAdvancing] = useState(false);
-  const advanceInFlightRef = useRef(false);
-  const lastAdvanceAtRef = useRef(0);
 
   // Opponent forfeit countdown (seconds left until deadline, or null)
   const [forfeitLeft, setForfeitLeft] = useState<number | null>(null);
@@ -311,14 +324,23 @@ export default function MatchRoom({
   const [spectatorCount, setSpectatorCount] = useState(0);
   const [spectatorsLoading, setSpectatorsLoading] = useState(false);
 
+  // AI opponent turn state (practice vs AI)
+  const [yielding, setYielding] = useState(false);
+  // Ending a phase early cannot be undone: the first click arms, the second
+  // confirms. Armed state is tied to the phase/floor it was armed in, so it
+  // disarms by itself when either changes.
+  const [yieldArmedAt, setYieldArmedAt] = useState<string | null>(null);
+
   const messageInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // ─── Derived state ──────────────────────────────────────────────────────────
 
+  // Compare only real ids — an AI seat has user_id null, which must never
+  // match a logged-out viewer (currentUserId null).
   const currentSide =
-    proPlayer?.user_id === currentUserId
+    currentUserId && proPlayer?.user_id === currentUserId
       ? "pro"
-      : conPlayer?.user_id === currentUserId
+      : currentUserId && conPlayer?.user_id === currentUserId
         ? "con"
         : null;
   const isParticipant = currentSide !== null;
@@ -326,10 +348,9 @@ export default function MatchRoom({
   const isActive = match.status === "active";
   const isOngoing = isWaiting || isActive;
   const isEnded = match.status === "finished" || match.status === "cancelled";
-  const autoJudgeEligible =
-    match.status === "finished" &&
-    match.ended_reason === "debate_finished" &&
-    match.mode === "debate";
+  // Ran its full course → the verdict opens and runs by itself: 天機裁決 for
+  // debate, 修嘴裁決 for 人機嘴砲 (banter shares the DB reason).
+  const autoJudgeEligible = match.status === "finished" && match.ended_reason === "debate_finished";
   const inGracePeriod = isActive && graceLeft !== null && graceLeft > 0;
 
   const fetchSpectators = useCallback(async () => {
@@ -388,10 +409,59 @@ export default function MatchRoom({
   // Matches activated before the phase migration have current_phase=null and
   // remain free-form — same as banter (mirrors the server-side carve-out).
   const isDebate = match.mode === "debate" && match.current_phase !== null;
-  const isMyTurn = !isDebate || (currentSide !== null && match.current_turn_side === currentSide);
+  const refreshRoom = useCallback(() => router.refresh(), [router]);
+  // Server-deadline countdown + server-decided phase advance.
+  const { secondsLeft: debateSecondsLeft, isAdvancing } = usePhaseClock({
+    matchId: match.id,
+    enabled: isDebate && isActive,
+    deadlineAt: match.phase_deadline_at,
+    onChanged: refreshRoom,
+  });
+  const phases = resolveMatchPhases(match.phase_config);
+  const currentPhaseDef = isDebate ? (phases[match.phase_index] ?? null) : null;
+  const isPrepPhase = currentPhaseDef?.kind === "prep";
+  const aiPlayer = proPlayer?.is_ai ? proPlayer : conPlayer?.is_ai ? conPlayer : null;
+  const aiSide: "pro" | "con" | null = proPlayer?.is_ai ? "pro" : conPlayer?.is_ai ? "con" : null;
+  const isMyTurn = !isDebate || (currentSide !== null && !isPrepPhase && match.current_turn_side === currentSide);
   const phaseExpired = isDebate && debateSecondsLeft !== null && debateSecondsLeft <= 0;
   // The one gate for input / voice / typing-status. Banter stays free-for-all.
   const canSpeakNow = isActive && isParticipant && (!isDebate || (isMyTurn && !phaseExpired));
+  const isAiTurn =
+    isActive && isDebate && !isPrepPhase && aiSide !== null && match.current_turn_side === aiSide && !phaseExpired;
+  // 人機嘴砲: free-form like human banter; the server says when 天機劍靈 owes
+  // a comeback (it waits for the player to finish a burst of lines).
+  const isBanterAi = match.mode === "banter" && aiSide !== null && banterAi !== null;
+  const banterAiPending = isActive && isBanterAi && banterAi?.awaitingAi === true;
+  // AI opponent turn: server-driven; polling stops on failure until retry.
+  const {
+    thinking: aiThinking,
+    error: aiTurnError,
+    retry: retryAiTurn,
+  } = useAiTurnPoller({
+    matchId: match.id,
+    enabled: (isAiTurn || banterAiPending) && isParticipant,
+    resetKey: `${match.phase_index}:${messages.length}`,
+    onProgress: refreshRoom,
+    intervalMs: isBanterAi ? 1_500 : undefined,
+  });
+  const canYieldNow =
+    isActive &&
+    isDebate &&
+    currentSide !== null &&
+    currentPhaseDef !== null &&
+    !phaseExpired &&
+    canYieldPhase(currentPhaseDef, match.current_turn_side, currentSide, { opponentIsAi: aiSide !== null });
+  const yieldAction =
+    canYieldNow && currentSide !== null ? describeYieldAction(phases, match.phase_index, currentSide) : null;
+
+  const yieldArmKey = `${match.phase_index}:${match.current_turn_side ?? ""}`;
+  const yieldArmed = yieldArmedAt === yieldArmKey;
+  // Disarm after a few seconds.
+  useEffect(() => {
+    if (yieldArmedAt === null) return;
+    const id = setTimeout(() => setYieldArmedAt(null), 4000);
+    return () => clearTimeout(id);
+  }, [yieldArmedAt]);
   const blockingComposerModalOpen =
     playerInfoModal !== null ||
     confirmModal !== null ||
@@ -593,56 +663,6 @@ export default function MatchRoom({
 
   // ─── Debate phase timer ─────────────────────────────────────────────────────
 
-  // Server-decided phase advance. Guarded so overlapping ticks/polls can't
-  // stack requests; server no-ops unless the DB deadline has truly passed.
-  const triggerAdvancePhase = useCallback(async () => {
-    if (advanceInFlightRef.current) return;
-    if (Date.now() - lastAdvanceAtRef.current < 1500) return;
-    advanceInFlightRef.current = true;
-    lastAdvanceAtRef.current = Date.now();
-    setIsAdvancing(true);
-    try {
-      const res = await fetch(`/api/matches/${match.id}/advance-phase`, { method: "POST" });
-      if (res.ok) {
-        const data = (await res.json()) as { changed?: boolean };
-        if (data.changed) router.refresh();
-      }
-    } catch {
-      // network hiccup — next poll retries
-    } finally {
-      advanceInFlightRef.current = false;
-      setIsAdvancing(false);
-    }
-  }, [match.id, router]);
-
-  // Local 1s-resolution countdown from the server-set deadline; fires an
-  // immediate advance the moment it crosses zero.
-  useEffect(() => {
-    if (!isDebate || !isActive || !match.phase_deadline_at) return;
-    const deadlineMs = new Date(match.phase_deadline_at).getTime();
-    let firedExpiry = false;
-    const tick = () => {
-      const left = Math.ceil((deadlineMs - Date.now()) / 1000);
-      setDebateSecondsLeft(left > 0 ? left : 0);
-      if (left <= 0 && !firedExpiry) {
-        firedExpiry = true;
-        triggerAdvancePhase();
-      }
-    };
-    const id = setInterval(tick, PHASE_TICK_MS);
-    return () => clearInterval(id);
-  }, [isDebate, isActive, match.phase_deadline_at, triggerAdvancePhase]);
-
-  // Backstop poll — catches the case where every client slept through expiry.
-  useEffect(() => {
-    if (!isDebate || !isActive || !match.phase_deadline_at) return;
-    const deadlineMs = new Date(match.phase_deadline_at).getTime();
-    const id = setInterval(() => {
-      if (Date.now() >= deadlineMs) triggerAdvancePhase();
-    }, PHASE_ADVANCE_POLL_MS);
-    return () => clearInterval(id);
-  }, [isDebate, isActive, match.phase_deadline_at, triggerAdvancePhase]);
-
   // When the turn moves away from us (or expires), stop reporting "typing" so
   // the opponent never sees a ghost indicator during their own round.
   useEffect(() => {
@@ -693,6 +713,31 @@ export default function MatchRoom({
     const id = setTimeout(() => setOppReturnedToast(false), 4000);
     return () => clearTimeout(id);
   }, [oppReturnedToast]);
+
+  // ─── AI opponent turn ───────────────────────────────────────────────────────
+  // When the AI holds the floor, the human player's room asks the server to
+  // run the AI turn. The server decides everything (and absorbs duplicate
+  // pokes); the client only shows progress and surfaces failures.
+  async function handleYieldPhase() {
+    if (yielding) return;
+    setYieldArmedAt(null);
+    setYielding(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/matches/${match.id}/yield-phase`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phaseIndex: match.phase_index }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) setError(json.error ?? "無法結束此階段");
+      router.refresh();
+    } catch {
+      setError("無法結束此階段，請稍後再試");
+    } finally {
+      setYielding(false);
+    }
+  }
 
   // Poll check-timeout when active
   useEffect(() => {
@@ -804,6 +849,8 @@ export default function MatchRoom({
 
   function handleComposerKeyDown(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "Enter" || e.shiftKey) return;
+    // Enter that confirms an IME candidate (注音／拼音／日文) must never send.
+    if (isComposingMessage || isImeEnter(e, compositionEndedAtRef.current)) return;
     e.preventDefault();
     if (!content.trim() || !canSpeakNow || actionLoading) return;
     e.currentTarget.form?.requestSubmit();
@@ -813,14 +860,22 @@ export default function MatchRoom({
     if (!currentUserId) return;
     setActionLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { error: joinErr } = await supabase.from("match_players").insert({
-      match_id: match.id,
-      user_id: currentUserId,
-      side,
-    });
-    if (joinErr) {
-      setError(joinErr.code === "23505" ? "此位置已被佔用，請選擇另一方。" : "加入失敗，請稍後再試。");
+    let joinError: string | null = null;
+    try {
+      const res = await fetch(`/api/matches/${match.id}/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ side }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        joinError = json.error ?? "加入失敗，請稍後再試。";
+      }
+    } catch {
+      joinError = "加入失敗，請檢查網路連線。";
+    }
+    if (joinError) {
+      setError(joinError);
     } else {
       // Immediately mark in_match before router.refresh() propagates
       postStatusHeartbeat("in_match", match.id).catch(() => {});
@@ -1015,7 +1070,7 @@ export default function MatchRoom({
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
-  const bannerText = endedBannerText(match.status, match.ended_reason, match.winner_side);
+  const bannerText = endedBannerText(match.status, match.ended_reason, match.winner_side, match.mode);
   const showInputForm = isActive && isParticipant;
   const headerTopic = match.topic ?? null;
   const headerRoomTitle =
@@ -1026,12 +1081,23 @@ export default function MatchRoom({
       : match.title;
   const headerMainTitle = headerTopic ?? match.title;
 
+  const pushToTalkHelp =
+    pushToTalkMounted && !pushToTalkSupported
+      ? "此瀏覽器不支援空白鍵語音發言，仍可使用麥克風按鈕。"
+      : pushToTalkEnabled
+        ? "開啟時，空白鍵用於語音發言；要打空白請先關閉。"
+        : "主要支援桌機鍵盤；手機可使用麥克風按鈕。";
+
   const inputPlaceholder = !isDebate
     ? DUEL_ACTION_PLACEHOLDERS[selectedAction]
     : phaseExpired
       ? "回合切換中…"
-      : !isMyTurn
-        ? "等待對手出招中"
+      : isPrepPhase
+        ? "準備階段：整理論點，倒數結束後開始發言"
+        : isAiTurn
+          ? "天機劍靈思索中…"
+          : !isMyTurn
+            ? "等待對手出招中"
         : debateSecondsLeft !== null && debateSecondsLeft <= 5
           ? "最後幾秒，請盡快送出"
           : debateSecondsLeft !== null && debateSecondsLeft <= 10
@@ -1044,6 +1110,8 @@ export default function MatchRoom({
     p
       ? {
           userId: p.user_id,
+          isAi: p.is_ai,
+          aiProvider: p.ai_provider,
           nickname: p.nickname,
           avatarUrl: p.avatar_url,
           wins: p.wins,
@@ -1308,7 +1376,7 @@ export default function MatchRoom({
           <UserAvatar avatarUrl={proPlayer?.avatar_url ?? null} nickname={proPlayer?.nickname ?? null} size="sm" side="pro" />
           <div className="min-w-0">
             <span className="serif-display block truncate text-xs font-bold text-amber-50">
-              {proPlayer ? (proPlayer.nickname ?? proPlayer.user_id.slice(0, 8)) : "空席"}
+              {proPlayer ? (proPlayer.nickname ?? proPlayer.user_id?.slice(0, 8) ?? "—") : "空席"}
             </span>
             {mobileProRank && (
               <span className="mt-0.5 flex items-center gap-1 text-[10px] text-cyan-200">
@@ -1335,7 +1403,7 @@ export default function MatchRoom({
         >
           <div className="min-w-0 text-right">
             <span className="serif-display block truncate text-xs font-bold text-amber-50">
-              {conPlayer ? (conPlayer.nickname ?? conPlayer.user_id.slice(0, 8)) : "空席"}
+              {conPlayer ? (conPlayer.nickname ?? conPlayer.user_id?.slice(0, 8) ?? "—") : "空席"}
             </span>
             {mobileConRank && (
               <span className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-amber-200">
@@ -1356,10 +1424,10 @@ export default function MatchRoom({
           matchStatus={match.status}
           currentTurnSide={match.current_turn_side}
           player={duelPro}
-          status={proPlayer ? statusMap[proPlayer.user_id] : undefined}
+          status={proPlayer?.user_id ? statusMap[proPlayer.user_id] : undefined}
           recentResults={proRecentResults}
           moderation={proModerationStatus}
-          adminBadge={proPlayer ? adminBadges[proPlayer.user_id] ?? null : null}
+          adminBadge={proPlayer?.user_id ? adminBadges[proPlayer.user_id] ?? null : null}
           isCurrentUser={currentSide === "pro"}
           urgent={stageUrgent}
           stats={proStats}
@@ -1420,33 +1488,33 @@ export default function MatchRoom({
             </div>
           </div>
 
-          {/* Header card */}
+          {/* Header card — while the debate runs, 辯題 lives inside the timer card instead */}
+          {!(isDebate && isActive) && (
           <div className="scroll-card shrink-0 rounded-2xl p-5 lg:rounded-xl lg:p-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h1 className="serif-display text-xl font-bold text-amber-50 lg:text-lg">{headerMainTitle}</h1>
                 {headerTopic ? (
-                  <>
-                    <p className="mt-1 text-xs text-slate-500 lg:mt-0.5">
-                      房間：{headerRoomTitle}・房間編號：{match.id.slice(0, 8)}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-400 lg:mt-0.5 lg:text-xs">辯題：{headerTopic}</p>
-                    {(match.pro_position || match.con_position) && (
-                      <p className="mt-0.5 text-xs text-slate-500 lg:text-[11px]">
-                        {match.pro_position && <>正方立場：{match.pro_position}</>}
-                        {match.pro_position && match.con_position && "　"}
-                        {match.con_position && <>反方立場：{match.con_position}</>}
-                      </p>
-                    )}
-                  </>
+                  // The title already is the topic: one meta line instead of three.
+                  <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 lg:mt-0.5 lg:text-[11px]">
+                    {match.pro_position && <span>正方：{match.pro_position}</span>}
+                    {match.con_position && <span>反方：{match.con_position}</span>}
+                    {match.title && !match.title.includes(headerTopic) && <span>房間：{headerRoomTitle}</span>}
+                    <span className="text-slate-600">#{match.id.slice(0, 8)}</span>
+                  </p>
                 ) : (
                   <p className="mt-1 text-sm text-slate-500">自由辯論</p>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="rounded-full border border-slate-700 px-2.5 py-0.5 text-xs text-slate-400">
-                  {modeLabel} · 1v1
+                  {modeLabel} · {match.has_ai ? "AI 練習" : "1v1"}
                 </span>
+                {aiPlayer?.ai_provider === "mock" && (
+                  <span className="rounded-full border border-rose-300/50 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-100">
+                    MOCK 對手・非真實 AI
+                  </span>
+                )}
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     isActive
@@ -1460,7 +1528,66 @@ export default function MatchRoom({
                 </span>
               </div>
             </div>
+
+            {/* 人機嘴砲：回合進度 + 天機劍靈狀態 */}
+            {isBanterAi && banterAi && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-amber-100/10 pt-2.5 lg:mt-2 lg:pt-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded border border-amber-200/20 px-1.5 py-px text-[10px] font-semibold tracking-[0.2em] text-amber-200/70">
+                    嘴砲回合
+                  </span>
+                  <span className="font-mono text-sm font-bold tabular-nums text-amber-50">
+                    {isActive ? Math.min(banterAi.aiLines + 1, banterAi.rounds) : banterAi.aiLines} / {banterAi.rounds}
+                  </span>
+                  <span className="flex gap-1" aria-hidden>
+                    {Array.from({ length: banterAi.rounds }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1.5 w-2.5 rounded-full ${i < banterAi.aiLines ? "bg-amber-300/80" : "bg-slate-700"}`}
+                      />
+                    ))}
+                  </span>
+                </div>
+                <div className="flex min-w-0 items-center gap-2 text-xs">
+                  {aiTurnError ? (
+                    <span className="text-rose-300">
+                      {aiTurnError}
+                      {isParticipant && isActive && <span className="text-slate-400">；也可以直接再說一句，劍靈會再試</span>}
+                    </span>
+                  ) : banterAiPending ? (
+                    <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                      天機劍靈醞釀回嘴
+                      <span className="flex gap-0.5">
+                        <span className="h-1 w-1 animate-bounce rounded-full bg-cyan-200 [animation-delay:-0.3s]" />
+                        <span className="h-1 w-1 animate-bounce rounded-full bg-cyan-200 [animation-delay:-0.15s]" />
+                        <span className="h-1 w-1 animate-bounce rounded-full bg-cyan-200" />
+                      </span>
+                    </span>
+                  ) : isActive && isParticipant ? (
+                    <span className="text-slate-400">
+                      {banterAi.aiLines === 0 && messages.length === 0
+                        ? "你是正方，先開嘴吧！"
+                        : banterAi.aiLines + 1 >= banterAi.rounds
+                          ? "最後一回合：你接完這句，劍靈就收尾"
+                          : "換你接招"}
+                    </span>
+                  ) : isEnded ? (
+                    <span className="text-slate-500">嘴砲已收尾</span>
+                  ) : null}
+                  {aiTurnError && isParticipant && isActive && (
+                    <button
+                      type="button"
+                      onClick={retryAiTurn}
+                      className="shrink-0 rounded-lg border border-rose-300/40 px-2.5 py-0.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/10"
+                    >
+                      重試
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
+          )}
 
           {/* 回合 / 香篆倒數 */}
           {isDebate && isActive && (
@@ -1468,23 +1595,99 @@ export default function MatchRoom({
               currentPhase={match.current_phase}
               currentTurnSide={match.current_turn_side}
               phaseIndex={match.phase_index}
-              totalPhases={DEBATE_PHASE_COUNT}
+              phases={phases}
               secondsLeft={debateSecondsLeft}
               currentUserSide={currentSide}
               isPlayer={isParticipant}
               isAdvancing={isAdvancing}
-            />
+              aiSide={aiSide}
+              header={
+                <>
+                  <h1
+                    className="serif-display line-clamp-2 text-lg font-bold leading-snug text-amber-50 lg:text-base"
+                    title={headerMainTitle}
+                  >
+                    {headerMainTitle}
+                  </h1>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                    {match.pro_position && <span>正方：{match.pro_position}</span>}
+                    {match.con_position && <span>反方：{match.con_position}</span>}
+                    {headerTopic && match.title && !match.title.includes(headerTopic) && <span>房間：{headerRoomTitle}</span>}
+                    <span>{modeLabel} · {match.has_ai ? "AI 練習" : "1v1"}</span>
+                    {aiPlayer?.ai_provider === "mock" && (
+                      <span className="rounded border border-rose-300/50 bg-rose-500/15 px-1.5 font-bold text-rose-100">
+                        MOCK 對手・非真實 AI
+                      </span>
+                    )}
+                    <span className="text-slate-600">#{match.id.slice(0, 8)}</span>
+                  </p>
+                </>
+              }
+            >
+              {((canYieldNow && (isPrepPhase || !showInputForm || !yieldAction)) ||
+                (isAiTurn && isParticipant) ||
+                aiTurnError) && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-100/10 pt-2 lg:mt-2">
+                  <p className="min-w-0 text-xs text-slate-400">
+                    {aiTurnError ? (
+                      <span className="text-rose-300">{aiTurnError}</span>
+                    ) : isAiTurn ? (
+                      <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                        天機劍靈{aiThinking ? "思索中" : "準備出招"}
+                        <span className="flex gap-0.5">
+                          <span className="h-1 w-1 animate-bounce rounded-full bg-cyan-200 [animation-delay:-0.3s]" />
+                          <span className="h-1 w-1 animate-bounce rounded-full bg-cyan-200 [animation-delay:-0.15s]" />
+                          <span className="h-1 w-1 animate-bounce rounded-full bg-cyan-200" />
+                        </span>
+                      </span>
+                    ) : isPrepPhase ? (
+                      "準備好了可直接開始。"
+                    ) : yieldAction ? (
+                      `講完了可按輸入框旁的「${yieldAction.label}」提前交棒。`
+                    ) : (
+                      "發言完畢可提前結束本階段，把時間交給下一階段。"
+                    )}
+                  </p>
+                  <div className="flex shrink-0 gap-2">
+                    {aiTurnError && isParticipant && (
+                      <button
+                        type="button"
+                        onClick={retryAiTurn}
+                        className="rounded-lg border border-rose-300/40 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/10"
+                      >
+                        重試 AI 發言
+                      </button>
+                    )}
+                    {canYieldNow && (isPrepPhase || !showInputForm) && (
+                      <button
+                        type="button"
+                        onClick={handleYieldPhase}
+                        disabled={yielding || actionLoading}
+                        className="rounded-lg border border-amber-200/30 px-3 py-1 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-100/10 disabled:opacity-50"
+                      >
+                        {yielding ? "切換中…" : isPrepPhase ? "準備完成，開始" : "結束本階段 →"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </DebateTimerPanel>
           )}
 
           {/* 論戰書簡 — 主角 */}
           <BattleConversationPanel
             messages={messages}
             currentUserId={currentUserId}
-            isParticipant={isParticipant}
             adminBadges={adminBadges}
             lastMsgId={lastMsg?.id ?? null}
             urgent={stageUrgent}
-            emptyText={isActive ? "論戰開啟！雙方皆可出招。" : "靜候雙方入席，戰帖即啟。"}
+            emptyText={
+              isActive
+                ? isPrepPhase
+                  ? "準備階段：整理你的論點，倒數結束後由正方立論。"
+                  : "論戰開啟！依階段輪流出招。"
+                : "靜候雙方入席，戰帖即啟。"
+            }
           >
             <TypingIndicator
               typingStatuses={typingStatuses}
@@ -1496,66 +1699,53 @@ export default function MatchRoom({
             />
           </BattleConversationPanel>
 
-          {/* 行動印章 — 論點 / 反駁 / 追問 / 破綻 */}
-          {isActive && (
-            <DuelActionSeals
-              selected={selectedAction}
-              onSelect={(key) => {
-                setSelectedAction(key);
-                focusComposerSoon(0);
-              }}
-              enabled={canSpeakNow}
-            />
-          )}
 
           {/* Input area */}
           {showInputForm ? (
             <form onSubmit={handleSendMessage} className="flex shrink-0 flex-col gap-2 lg:gap-1.5">
-              <div className="rounded-xl border border-amber-100/10 bg-[#0d1424]/80 px-3 py-2 lg:py-1.5">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-50">
-                      按住空白鍵發言
-                      <span className={`rounded-full px-2 py-px text-[10px] ${
-                        pushToTalkEnabled && pushToTalkSupported
-                          ? "bg-cyan-400/10 text-cyan-200"
-                          : "bg-slate-800 text-slate-500"
-                      }`}>
-                        {pushToTalkEnabled && pushToTalkSupported ? "開啟" : "關閉"}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 lg:hidden">
-                      {pushToTalkMounted && !pushToTalkSupported
-                        ? "此瀏覽器不支援空白鍵語音發言，仍可使用麥克風按鈕。"
-                        : pushToTalkEnabled
-                          ? "開啟後，空白鍵將用於語音發言；打字空白請先關閉此模式。"
-                          : "主要支援桌機鍵盤；手機可使用旁邊的麥克風按鈕。"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={pushToTalkEnabled && pushToTalkSupported}
-                    disabled={!pushToTalkMounted || !pushToTalkSupported}
-                    onClick={() => setPushToTalkPreference(!(pushToTalkEnabled && pushToTalkSupported))}
-                    className={`relative h-7 w-14 shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                      pushToTalkEnabled && pushToTalkSupported
-                        ? "border-cyan-300/50 bg-cyan-500/25 shadow-[0_0_18px_-8px_rgba(34,211,238,0.9)]"
-                        : "border-slate-700 bg-slate-950"
-                    }`}
-                  >
-                    <span
-                      className={`absolute left-0 top-1 h-5 w-5 rounded-full transition-transform ${
-                        pushToTalkEnabled && pushToTalkSupported
-                          ? "translate-x-7 bg-cyan-100"
-                          : "translate-x-1 bg-slate-500"
-                      }`}
-                    />
-                    <span className="sr-only">
-                      {pushToTalkEnabled && pushToTalkSupported ? "關閉按住空白鍵發言" : "開啟按住空白鍵發言"}
+              <div className="rounded-xl border border-amber-100/10 bg-[#0d1424]/80 px-2 py-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                  {/* 行動印章 — 論點 / 反駁 / 追問 / 破綻 */}
+                  <DuelActionSeals
+                    compact
+                    selected={selectedAction}
+                    onSelect={(key) => {
+                      setSelectedAction(key);
+                      focusComposerSoon(0);
+                    }}
+                    enabled={canSpeakNow}
+                  />
+                  <div className="flex items-center gap-2">
+                    <span className="whitespace-nowrap text-[11px] font-semibold text-slate-400" title={pushToTalkHelp}>
+                      按住空白鍵語音
                     </span>
-                  </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={pushToTalkEnabled && pushToTalkSupported}
+                      disabled={!pushToTalkMounted || !pushToTalkSupported}
+                      onClick={() => setPushToTalkPreference(!(pushToTalkEnabled && pushToTalkSupported))}
+                      title={pushToTalkHelp}
+                      className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        pushToTalkEnabled && pushToTalkSupported
+                          ? "border-cyan-300/50 bg-cyan-500/25 shadow-[0_0_14px_-6px_rgba(34,211,238,0.9)]"
+                          : "border-slate-700 bg-slate-950"
+                      }`}
+                    >
+                      <span
+                        className={`absolute left-0 top-0.5 h-3.5 w-3.5 rounded-full transition-transform ${
+                          pushToTalkEnabled && pushToTalkSupported
+                            ? "translate-x-[18px] bg-cyan-100"
+                            : "translate-x-0.5 bg-slate-500"
+                        }`}
+                      />
+                      <span className="sr-only">
+                        {pushToTalkEnabled && pushToTalkSupported ? "關閉按住空白鍵發言" : "開啟按住空白鍵發言"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500 lg:hidden">{pushToTalkHelp}</p>
                 {(pushToTalkHolding || pushToTalkListening) && (
                   <div className="mt-2 rounded-lg border border-cyan-300/25 bg-cyan-950/20 px-3 py-2 lg:mt-1.5 lg:px-2.5 lg:py-1.5">
                     <p className="text-xs font-semibold text-cyan-100">按住空白鍵發言中……放開即送出</p>
@@ -1578,9 +1768,12 @@ export default function MatchRoom({
                   onChange={(e) => handleContentChange(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
                   onCompositionStart={() => setIsComposingMessage(true)}
-                  onCompositionEnd={() => setIsComposingMessage(false)}
+                  onCompositionEnd={() => {
+                    compositionEndedAtRef.current = Date.now();
+                    setIsComposingMessage(false);
+                  }}
                   placeholder={inputPlaceholder}
-                  maxLength={500}
+                  maxLength={1500}
                   required
                   rows={1}
                   disabled={!canSpeakNow || actionLoading}
@@ -1603,6 +1796,34 @@ export default function MatchRoom({
               {interimTranscript && (
                 <p className="text-xs text-slate-500">辨識中：{interimTranscript}</p>
               )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="hidden text-[10px] leading-none text-slate-600 sm:block">
+                  Enter 送出・Shift + Enter 換行
+                </p>
+                {yieldAction && (
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                    {yieldArmed && (
+                      <span className="text-[11px] text-amber-200/80" aria-live="polite">
+                        {content.trim() ? "輸入框還有未送出的內容，交棒後不會送出。" : yieldAction.description}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => (yieldArmed ? void handleYieldPhase() : setYieldArmedAt(yieldArmKey))}
+                      disabled={yielding || actionLoading}
+                      title={yieldAction.description}
+                      aria-label={`${yieldAction.label}：${yieldAction.description}`}
+                      className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                        yieldArmed
+                          ? "border-amber-300/70 bg-amber-400/15 text-amber-50"
+                          : "border-amber-200/30 text-amber-100 hover:bg-amber-100/10"
+                      }`}
+                    >
+                      {yielding ? "切換中…" : yieldArmed ? yieldAction.confirmLabel : `${yieldAction.label} →`}
+                    </button>
+                  </div>
+                )}
+              </div>
             </form>
           ) : isWaiting && isParticipant ? (
             <p className="shrink-0 text-center text-sm text-slate-500">對手尚未入席，靜候開戰…</p>
@@ -1623,10 +1844,10 @@ export default function MatchRoom({
             matchStatus={match.status}
             currentTurnSide={match.current_turn_side}
             player={duelCon}
-            status={conPlayer ? statusMap[conPlayer.user_id] : undefined}
+            status={conPlayer?.user_id ? statusMap[conPlayer.user_id] : undefined}
             recentResults={conRecentResults}
             moderation={conModerationStatus}
-            adminBadge={conPlayer ? adminBadges[conPlayer.user_id] ?? null : null}
+            adminBadge={conPlayer?.user_id ? adminBadges[conPlayer.user_id] ?? null : null}
             isCurrentUser={currentSide === "con"}
             urgent={stageUrgent}
             stats={conStats}

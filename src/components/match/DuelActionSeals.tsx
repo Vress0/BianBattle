@@ -55,9 +55,49 @@ interface DuelActionSealsProps {
   onSelect: (key: DuelActionKey) => void;
   /** True when the viewer can currently speak — seals are decorative otherwise */
   enabled: boolean;
+  /** One-row toolbar layout (battle composer). */
+  compact?: boolean;
 }
 
-export default function DuelActionSeals({ selected, onSelect, enabled }: DuelActionSealsProps) {
+export default function DuelActionSeals({ selected, onSelect, enabled, compact = false }: DuelActionSealsProps) {
+  if (compact) {
+    // One-row toolbar variant for the battle composer: same seals, ~32px tall.
+    return (
+      <div className="flex items-center gap-1.5" role="group" aria-label="出招類型">
+        {ACTIONS.map((a) => {
+          const isSelected = selected === a.key;
+          return (
+            <button
+              key={a.key}
+              type="button"
+              onClick={() => enabled && onSelect(a.key)}
+              disabled={!enabled}
+              aria-pressed={isSelected}
+              title={enabled ? DUEL_ACTION_PLACEHOLDERS[a.key] : "目前無法出招"}
+              className={`group flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 transition-colors ${
+                isSelected ? "bg-amber-100/[0.06]" : "hover:bg-amber-100/[0.04]"
+              } ${enabled ? "" : "cursor-not-allowed opacity-40"}`}
+            >
+              <span
+                className={`serif-display grid h-7 w-7 place-items-center rounded-full border-2 bg-[#0a1020] text-sm font-bold transition-all duration-200 ${
+                  isSelected ? a.active : a.idle
+                }`}
+              >
+                {a.glyph}
+              </span>
+              <span
+                className={`text-[11px] font-semibold transition-colors ${
+                  isSelected ? "text-amber-100" : "text-slate-500 group-hover:text-slate-300"
+                }`}
+              >
+                {a.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="mt-4 flex items-start justify-center gap-4 sm:gap-6 lg:mt-1 lg:gap-4">
       {ACTIONS.map((a) => {

@@ -376,13 +376,7 @@ export default function QuickMatchPanel({ mode, isLoggedIn, myMmr, onCreateRoom 
         >
           建立房間
         </button>
-        <button
-          disabled
-          title="即將開放"
-          className="col-span-2 cursor-not-allowed rounded-lg border border-amber-100/10 px-3 py-2 text-sm font-medium text-slate-600"
-        >
-          {isDebate ? "AI 練習" : "人機嘴砲"}（即將開放）
-        </button>
+        {/* AI practice (debate and banter) lives in its own card above (LobbyClient). */}
       </div>
     </div>
   );

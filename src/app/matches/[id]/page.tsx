@@ -10,6 +10,8 @@ import MatchRoom from "./MatchRoom";
 import { getPublicModerationStatus } from "@/lib/moderation-display";
 import type { PublicModerationStatus } from "@/lib/moderation-display";
 import { getAdminBadgesByUserIds } from "@/lib/admin-public";
+import { AI_OPPONENT_LABEL, aiMessageProvider, aiOpponentLabelFor, isAiMessageRow, isAiPlayerRow } from "@/lib/ai-seat";
+import { answeredFromAiMeta, banterAwaitsAi, banterRoundsFromAiProfile, tallyBanter } from "@/lib/ai/banter/banter-rules";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -66,7 +68,7 @@ export default async function MatchPage({ params }: PageProps) {
 
   const { data: match } = await supabase
     .from("matches")
-    .select("id, title, mode, format, status, topic, pro_position, con_position, created_by, winner_side, started_at, ended_at, ended_reason, surrendered_by, is_rated, current_phase, current_turn_side, phase_index, phase_started_at, phase_deadline_at, created_at, updated_at")
+    .select("*") // includes phase_config / has_ai once migrated
     .eq("id", id)
     .single();
 
@@ -74,17 +76,18 @@ export default async function MatchPage({ params }: PageProps) {
 
   const { data: rawPlayers } = await supabase
     .from("match_players")
-    .select("id, match_id, user_id, side, joined_at, disconnected_at, forfeit_deadline_at, forfeited_at, last_seen_at")
+    .select("*") // includes participant_type / ai_profile once migrated
     .eq("match_id", id);
 
   const { data: rawMessages } = await supabase
     .from("match_messages")
-    .select("id, match_id, user_id, side, content, round, phase, message_type, created_at")
+    .select("*") // includes author_type / ai_meta once migrated
     .eq("match_id", id)
     .order("created_at", { ascending: true });
 
-  const playerUserIds = rawPlayers?.map((p) => p.user_id) ?? [];
-  const messageUserIds = rawMessages?.map((m) => m.user_id) ?? [];
+  // AI seats / AI messages have user_id NULL — never query profiles for them.
+  const playerUserIds = (rawPlayers ?? []).map((p) => p.user_id as string | null).filter((v): v is string => !!v);
+  const messageUserIds = (rawMessages ?? []).map((m) => m.user_id as string | null).filter((v): v is string => !!v);
   const allUserIds = [...new Set([...playerUserIds, ...messageUserIds])];
 
   const proRaw = rawPlayers?.find((p) => p.side === "pro") ?? null;
@@ -105,7 +108,7 @@ export default async function MatchPage({ params }: PageProps) {
           .select("user_id, status, current_match_id, current_mode, last_seen_at")
           .in("user_id", playerUserIds)
       : Promise.resolve({ data: null }),
-    proRaw
+    proRaw?.user_id
       ? supabase
           .from("match_players")
           .select("side, match:matches!match_id(status, winner_side, is_rated, ended_at)")
@@ -113,7 +116,7 @@ export default async function MatchPage({ params }: PageProps) {
           .neq("match_id", id)
           .limit(20)
       : Promise.resolve({ data: null }),
-    conRaw
+    conRaw?.user_id
       ? supabase
           .from("match_players")
           .select("side, match:matches!match_id(status, winner_side, is_rated, ended_at)")
@@ -166,32 +169,62 @@ export default async function MatchPage({ params }: PageProps) {
     };
   }
   const proModerationStatus: PublicModerationStatus = getPublicModerationStatus(
-    proRaw ? (modMap[proRaw.user_id] ?? null) : null
+    proRaw?.user_id ? (modMap[proRaw.user_id] ?? null) : null
   );
   const conModerationStatus: PublicModerationStatus = getPublicModerationStatus(
-    conRaw ? (modMap[conRaw.user_id] ?? null) : null
+    conRaw?.user_id ? (modMap[conRaw.user_id] ?? null) : null
   );
 
-  const messages = (rawMessages ?? []).map((m) => ({
-    id: m.id,
-    match_id: m.match_id,
-    user_id: m.user_id,
-    side: m.side,
-    content: m.content,
-    round: m.round,
-    phase: m.phase ?? null,
-    message_type: m.message_type ?? null,
-    created_at: m.created_at,
-    nickname: profileMap[m.user_id]?.nickname ?? null,
-    avatarUrl: profileMap[m.user_id]?.avatar_url ?? null,
-  }));
+  const messages = (rawMessages ?? []).map((m) => {
+    const isAi = isAiMessageRow(m);
+    const uid = (m.user_id as string | null) ?? null;
+    return {
+      id: m.id as string,
+      match_id: m.match_id as string,
+      user_id: uid,
+      side: m.side as string,
+      content: m.content as string,
+      round: m.round as number,
+      phase: (m.phase as string | null) ?? null,
+      message_type: (m.message_type as string | null) ?? null,
+      created_at: m.created_at as string,
+      nickname: isAi ? AI_OPPONENT_LABEL : uid ? (profileMap[uid]?.nickname ?? null) : null,
+      avatarUrl: uid ? (profileMap[uid]?.avatar_url ?? null) : null,
+      is_ai: isAi,
+      ai_provider: isAi ? aiMessageProvider(m) : null,
+    };
+  });
+
+  // 人機嘴砲: rounds and whether 天機劍靈 owes a line — the same tally the AI
+  // turn service uses, so the room only pokes the AI when it has work to do.
+  const aiRaw = (rawPlayers ?? []).find((p) => isAiPlayerRow(p)) ?? null;
+  let banterAi: { rounds: number; aiLines: number; awaitingAi: boolean } | null = null;
+  if (match.mode === "banter" && aiRaw && (aiRaw.side === "pro" || aiRaw.side === "con")) {
+    const rounds = banterRoundsFromAiProfile(aiRaw.ai_profile);
+    const tally = tallyBanter(
+      (rawMessages ?? []).map((m) => {
+        const fromAi = isAiMessageRow(m);
+        return { fromAi, createdAt: m.created_at as string, answeredHuman: fromAi ? answeredFromAiMeta(m.ai_meta) : null };
+      })
+    );
+    banterAi = {
+      rounds,
+      aiLines: tally.aiLines,
+      awaitingAi: banterAwaitsAi({ ...tally, rounds, aiSide: aiRaw.side as "pro" | "con" }),
+    };
+  }
 
   function buildPlayer(raw: typeof proRaw) {
     if (!raw) return null;
-    const prof = profileMap[raw.user_id];
+    const isAi = isAiPlayerRow(raw);
+    const uid = (raw.user_id as string | null) ?? null;
+    const prof = uid ? profileMap[uid] : undefined;
+    const aiProfile = (raw.ai_profile ?? null) as { provider?: string } | null;
     return {
-      user_id: raw.user_id,
-      nickname: prof?.nickname ?? null,
+      user_id: uid,
+      is_ai: isAi,
+      ai_provider: isAi ? (aiProfile?.provider ?? null) : null,
+      nickname: isAi ? aiOpponentLabelFor(raw.ai_profile) : (prof?.nickname ?? null),
       disconnected_at: raw.disconnected_at ?? null,
       forfeit_deadline_at: raw.forfeit_deadline_at ?? null,
       avatar_url: prof?.avatar_url ?? null,
@@ -225,6 +258,8 @@ export default async function MatchPage({ params }: PageProps) {
             phase_index: match.phase_index ?? 0,
             phase_started_at: match.phase_started_at ?? null,
             phase_deadline_at: match.phase_deadline_at ?? null,
+            phase_config: match.phase_config ?? null,
+            has_ai: match.has_ai === true,
           }}
           proPlayer={buildPlayer(proRaw)}
           conPlayer={buildPlayer(conRaw)}
@@ -235,6 +270,7 @@ export default async function MatchPage({ params }: PageProps) {
           initialStatuses={initialStatuses}
           adminBadges={adminBadges}
           messages={messages}
+          banterAi={banterAi}
           currentUserId={user?.id ?? null}
         />
       </div>

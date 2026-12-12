@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 import NavbarAuthSection from "./NavbarAuthSection";
 import NavbarMessagesLink from "@/components/messages/NavbarMessagesLink";
 import NavbarNotificationsLink from "@/components/notifications/NavbarNotificationsLink";
+import MotionToggle from "@/components/ui/MotionToggle";
 import AdminBadge from "@/components/admin/AdminBadge";
+import BrandLogo from "@/components/brand/BrandLogo";
 
 const NAV_LINKS = [
   { href: "/", label: "首頁" },
@@ -72,9 +74,10 @@ export default function NavbarClient({ user, admin }: NavbarClientProps) {
         {/* ── Zone 1: brand ───────────────────────────────── */}
         <Link
           href="/"
-          className="shrink-0 text-xl font-bold tracking-tight text-white transition-colors hover:text-amber-100"
+          aria-label="BianBattle 首頁"
+          className="shrink-0 transition-opacity hover:opacity-85"
         >
-          Bian<span className="text-amber-200">Battle</span>
+          <BrandLogo />
         </Link>
 
         {/* ── Zone 2: primary nav (centered) ──────────────── */}
@@ -119,6 +122,7 @@ export default function NavbarClient({ user, admin }: NavbarClientProps) {
               <AdminBadge role={admin.role} title={admin.title} size="xs" />
             </Link>
           )}
+          <MotionToggle />
           <NavbarAuthSection user={user} />
         </div>
 
@@ -185,6 +189,7 @@ export default function NavbarClient({ user, admin }: NavbarClientProps) {
                 onNavigate={closeMenu}
               />
             )}
+            <MotionToggle variant="menu" />
             {admin && (
               <Link
                 href="/admin"

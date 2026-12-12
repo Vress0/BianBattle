@@ -94,8 +94,32 @@ export default function HistoryMatchCard({
         <Avatar src={match.opponentAvatarUrl} name={match.opponentName} size="xs" />
         <p className="text-sm text-slate-400">
           vs <span className="text-slate-300">{match.opponentName}</span>
+          {match.opponentIsAi && (
+            <span className="ml-1.5 rounded border border-cyan-300/40 bg-cyan-500/10 px-1 py-px text-[10px] font-bold text-cyan-100">AI 練習</span>
+          )}
         </p>
       </div>
+
+      {/* 天機判官 summary */}
+      {match.judgement?.status === "completed" && match.judgement.pro_score !== null && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-amber-200/80">天機裁決</span>
+          <span className="text-cyan-200">正方 {match.judgement.pro_score}</span>
+          <span className="text-slate-600">｜</span>
+          <span className="text-amber-200">反方 {match.judgement.con_score}</span>
+          <span className="text-slate-400">
+            {match.judgement.winner_side === "pro" ? "正方勝" : match.judgement.winner_side === "con" ? "反方勝" : "平局"}
+            {match.judgement.winner_side && match.judgement.winner_side !== "draw" &&
+              (match.judgement.winner_side === match.userSide ? "（你勝）" : "（你負）")}
+          </span>
+          {match.judgement.is_mock && (
+            <span className="rounded border border-rose-300/50 bg-rose-500/15 px-1 py-px text-[10px] font-bold text-rose-100">MOCK</span>
+          )}
+        </p>
+      )}
+      {match.judgement?.status === "failed" && (
+        <p className="mt-2 text-xs text-rose-300/80">天機裁決失敗，可至對局頁重新裁決</p>
+      )}
 
       {/* Details */}
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
@@ -109,7 +133,7 @@ export default function HistoryMatchCard({
         {match.ended_reason && (
           <>
             <span>·</span>
-            <span>{endedReasonLabel(match.ended_reason)}</span>
+            <span>{endedReasonLabel(match.ended_reason, match.mode)}</span>
           </>
         )}
         {duration && (

@@ -1,8 +1,21 @@
-// Formal 1v1 debate flow: six timed phases, alternating pro/con.
-// The server (advance-phase API + activation trigger) is the source of truth
-// for phase state; the client only renders countdowns from phase_deadline_at.
+// Compatibility layer over debate-formats.ts.
+//
+// The server (advance-phase / yield / messages API + activation trigger) is
+// the source of truth for phase state; the client only renders countdowns
+// from phase_deadline_at. Per-match phases come from `phase_config`; matches
+// without one use the classic six-phase flow exposed here as DEBATE_PHASES.
 
-export type DebateSide = "pro" | "con";
+import {
+  DEBATE_FORMATS,
+  LEGACY_FORMAT_KEY,
+  PHASE_DEFS,
+  PHASE_FINISHED,
+  phaseLabel,
+  type DebateSide,
+} from "@/lib/debate-formats";
+
+export type { DebateSide };
+export { PHASE_FINISHED };
 
 export interface DebatePhase {
   key: string;
@@ -11,23 +24,19 @@ export interface DebatePhase {
   durationSeconds: number;
 }
 
-export const DEBATE_PHASES: DebatePhase[] = [
-  { key: "pro_opening",  label: "正方立論", side: "pro", durationSeconds: 60 },
-  { key: "con_opening",  label: "反方立論", side: "con", durationSeconds: 60 },
-  { key: "pro_rebuttal", label: "正方反駁", side: "pro", durationSeconds: 45 },
-  { key: "con_rebuttal", label: "反方反駁", side: "con", durationSeconds: 45 },
-  { key: "pro_closing",  label: "正方結辯", side: "pro", durationSeconds: 45 },
-  { key: "con_closing",  label: "反方結辯", side: "con", durationSeconds: 45 },
-];
+/** Classic flow (legacy matches / quick match). */
+export const DEBATE_PHASES: DebatePhase[] = DEBATE_FORMATS[LEGACY_FORMAT_KEY].phases.map((p) => ({
+  key: p.key,
+  label: PHASE_DEFS[p.key].label,
+  side: PHASE_DEFS[p.key].leadSide ?? "pro",
+  durationSeconds: p.defaultSeconds,
+}));
 
 export const DEBATE_PHASE_COUNT = DEBATE_PHASES.length;
 
-/** Sentinel phase value stored on matches once all phases complete. */
-export const PHASE_FINISHED = "finished";
-
-/** Message/phase label lookup — includes historical values so old rows render. */
+/** Label lookup across every known phase key, so all historical rows render. */
 export const DEBATE_PHASE_LABELS: Record<string, string> = Object.fromEntries(
-  DEBATE_PHASES.map((p) => [p.key, p.label])
+  Object.values(PHASE_DEFS).map((p) => [p.key, p.label])
 );
 
 export function getPhaseByIndex(index: number): DebatePhase | null {
@@ -35,6 +44,5 @@ export function getPhaseByIndex(index: number): DebatePhase | null {
 }
 
 export function getPhaseLabel(key: string | null): string | null {
-  if (!key) return null;
-  return DEBATE_PHASE_LABELS[key] ?? null;
+  return phaseLabel(key);
 }

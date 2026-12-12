@@ -35,6 +35,7 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const ENDED_REASON_LABELS: Record<string, string> = {
+  debate_finished: "辯論完賽",
   surrender: "認輸",
   timeout: "超時棄賽",
   grace_surrender: "開局 15 秒內認輸不計戰績",
@@ -54,8 +55,10 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status;
 }
 
-export function endedReasonLabel(reason: string | null): string {
+export function endedReasonLabel(reason: string | null, mode?: string | null): string {
   if (!reason) return "未知原因";
+  // 人機嘴砲 that ran all its rounds shares the DB reason with debate.
+  if (reason === "debate_finished" && mode === "banter") return "嘴砲練習完成";
   return ENDED_REASON_LABELS[reason] ?? "未知原因";
 }
 

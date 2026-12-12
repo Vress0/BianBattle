@@ -15,6 +15,13 @@ import ResultPagePlayersSection, {
 import MatchResultPersonalPanel from "@/components/match/MatchResultPersonalPanel";
 import AdminBadge from "@/components/admin/AdminBadge";
 import { getAdminBadgesByUserIds, type PublicAdminBadge } from "@/lib/admin-public";
+import AiJudgementPanel from "@/components/match/AiJudgementPanel";
+import CoachPanel from "@/components/coach/CoachPanel";
+import RematchAiButton from "@/components/coach/RematchAiButton";
+import { difficultyFromAiProfile } from "@/lib/ai/opponent/difficulty";
+import { banterRoundsFromAiProfile } from "@/lib/ai/banter/banter-rules";
+import { AI_OPPONENT_LABEL, aiMessageProvider, aiOpponentLabelFor, isAiMessageRow, isAiPlayerRow } from "@/lib/ai-seat";
+import { getPhaseLabel } from "@/lib/debate-phases";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -106,17 +113,18 @@ export default async function MatchResultPage({ params }: PageProps) {
 
   const { data: rawPlayers } = await supabase
     .from("match_players")
-    .select("user_id, side")
+    .select("*") // participant_type once migrated
     .eq("match_id", id);
 
   const { data: rawMessages, error: messagesError } = await supabase
     .from("match_messages")
-    .select("id, user_id, side, content, created_at")
+    .select("*") // phase / author_type / ai_meta
     .eq("match_id", id)
     .order("created_at", { ascending: true });
 
-  const playerUserIds = (rawPlayers ?? []).map((p) => p.user_id as string);
-  const msgUserIds = (rawMessages ?? []).map((m) => m.user_id as string);
+  // AI seats / speeches have user_id NULL.
+  const playerUserIds = (rawPlayers ?? []).map((p) => p.user_id as string | null).filter((v): v is string => !!v);
+  const msgUserIds = (rawMessages ?? []).map((m) => m.user_id as string | null).filter((v): v is string => !!v);
   const userIds = [...new Set([...playerUserIds, ...msgUserIds])];
 
   interface ProfileRow {
@@ -156,15 +164,30 @@ export default async function MatchResultPage({ params }: PageProps) {
     }
   }
 
-  function displayName(userId: string): string {
+  function displayName(userId: string | null): string {
+    if (!userId) return AI_OPPONENT_LABEL;
     return profileMap[userId]?.nickname ?? userId.slice(0, 8);
   }
 
   const proRaw = (rawPlayers ?? []).find((p) => p.side === "pro") ?? null;
   const conRaw = (rawPlayers ?? []).find((p) => p.side === "con") ?? null;
 
-  function buildPlayerInfo(raw: { user_id: string; side: string } | null): PlayerInfo | null {
+  function buildPlayerInfo(raw: { user_id: string | null; side: string; participant_type?: string } | null): PlayerInfo | null {
     if (!raw) return null;
+    if (isAiPlayerRow(raw)) {
+      return {
+        id: "ai",
+        nickname: aiOpponentLabelFor((raw as { ai_profile?: unknown }).ai_profile),
+        avatarUrl: null,
+        bio: null,
+        wins: 0,
+        losses: 0,
+        debateMmr: 1000,
+        banterMmr: 1000,
+        side: raw.side,
+        isAi: true,
+      };
+    }
     const uid = raw.user_id as string;
     const prof = profileMap[uid];
     return {
@@ -187,7 +210,7 @@ export default async function MatchResultPage({ params }: PageProps) {
   const winnerText = match.winner_side
     ? winnerSideLabel(match.winner_side as string)
     : "本場不計戰績";
-  const reasonText = endedReasonLabel((match.ended_reason as string | null) ?? null);
+  const reasonText = endedReasonLabel((match.ended_reason as string | null) ?? null, match.mode as string);
   const duration = formatDuration(
     (match.started_at as string | null) ?? null,
     (match.ended_at as string | null) ?? null
@@ -201,11 +224,27 @@ export default async function MatchResultPage({ params }: PageProps) {
     noteContent: string | null;
   } | null = null;
 
+  // AI practice: offer a same-topic rematch to the human player.
+  const aiSeat = (rawPlayers ?? []).find((p) => isAiPlayerRow(p));
+  const humanSeat = viewer ? (rawPlayers ?? []).find((p) => p.user_id === viewer.id) : undefined;
+  const aiRematch =
+    aiSeat && humanSeat && (match.topic as string | null) && (humanSeat.side === "pro" || humanSeat.side === "con")
+      ? {
+          topic: match.topic as string,
+          proPosition: (match.pro_position as string | null) ?? null,
+          conPosition: (match.con_position as string | null) ?? null,
+          side: humanSeat.side as "pro" | "con",
+          difficulty: difficultyFromAiProfile((aiSeat as { ai_profile?: unknown }).ai_profile),
+          mode: (match.mode === "banter" ? "banter" : "debate") as "debate" | "banter",
+          rounds: banterRoundsFromAiProfile((aiSeat as { ai_profile?: unknown }).ai_profile),
+        }
+      : null;
+
   if (viewer) {
     const viewerPlayer = (rawPlayers ?? []).find((p) => p.user_id === viewer.id);
     if (viewerPlayer) {
       const opponent = (rawPlayers ?? []).find((p) => p.user_id !== viewer.id);
-      const opponentName = opponent ? displayName(opponent.user_id as string) : "無對手";
+      const opponentName = opponent ? displayName((opponent.user_id as string | null) ?? null) : "無對手";
 
       const { data: bk } = await supabase
         .from("match_bookmarks")
@@ -308,11 +347,11 @@ export default async function MatchResultPage({ params }: PageProps) {
             <Info label="耗時" value={duration ?? "—"} />
             <Info
               label="正方"
-              value={proRaw ? displayName(proRaw.user_id as string) : "（空缺）"}
+              value={proRaw ? displayName((proRaw.user_id as string | null) ?? null) : "（空缺）"}
             />
             <Info
               label="反方"
-              value={conRaw ? displayName(conRaw.user_id as string) : "（空缺）"}
+              value={conRaw ? displayName((conRaw.user_id as string | null) ?? null) : "（空缺）"}
             />
           </dl>
           <div className="mt-4 border-t border-amber-100/10 pt-3">
@@ -355,14 +394,27 @@ export default async function MatchResultPage({ params }: PageProps) {
                   className="rounded-xl border border-amber-100/10 bg-[#060a14]/70 p-3"
                 >
                   <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                    <span>{displayName(msg.user_id as string)}</span>
-                    <AdminBadge
-                      role={adminBadges[msg.user_id as string]?.role}
-                      title={adminBadges[msg.user_id as string]?.title}
-                      size="xs"
-                    />
+                    <span>{displayName(isAiMessageRow(msg) ? null : (msg.user_id as string))}</span>
+                    {isAiMessageRow(msg) ? (
+                      <span
+                        className={`rounded px-1 py-px text-[9px] font-bold ${
+                          aiMessageProvider(msg) === "mock"
+                            ? "border border-rose-300/50 bg-rose-500/15 text-rose-100"
+                            : "border border-cyan-300/40 bg-cyan-500/10 text-cyan-100"
+                        }`}
+                      >
+                        {aiMessageProvider(msg) === "mock" ? "MOCK" : "AI"}
+                      </span>
+                    ) : (
+                      <AdminBadge
+                        role={adminBadges[msg.user_id as string]?.role}
+                        title={adminBadges[msg.user_id as string]?.title}
+                        size="xs"
+                      />
+                    )}
                     <span>
-                      · {(msg.side as string) === "pro" ? "正方" : "反方"} ·{" "}
+                      · {(msg.side as string) === "pro" ? "正方" : "反方"}
+                      {getPhaseLabel((msg.phase as string | null) ?? null) && ` · ${getPhaseLabel(msg.phase as string)}`} ·{" "}
                       {formatDateTime(msg.created_at as string)}
                     </span>
                   </p>
@@ -377,13 +429,19 @@ export default async function MatchResultPage({ params }: PageProps) {
           )}
         </section>
 
-        {/* AI 分析預留區塊 */}
-        <section className="scroll-card mt-5 rounded-2xl p-6">
-          <h2 className="mb-2 text-sm font-semibold text-slate-400">AI 對局分析</h2>
-          <p className="text-sm text-slate-500">
-            AI 分析功能即將推出，之後你可以在這裡查看邏輯、反駁、表達與改進建議。
-          </p>
+        {/* 天機判官裁決（六項評分・爭點・引用・改善建議） */}
+        <section className="mt-5">
+          <h2 className="mb-1 text-sm font-semibold text-white">天機判官裁決</h2>
+          <AiJudgementPanel matchId={id} />
         </section>
+
+        {/* 天機教練：只給本場玩家，針對自己的發言 */}
+        {viewerPanel && match.mode === "debate" && match.status === "finished" && (
+          <section className="mt-5">
+            <h2 className="mb-1 text-sm font-semibold text-white">天機教練</h2>
+            <CoachPanel matchId={id} />
+          </section>
+        )}
 
         {/* Nav buttons */}
         <section className="mt-8 flex flex-wrap gap-3">
@@ -399,6 +457,17 @@ export default async function MatchResultPage({ params }: PageProps) {
           >
             返回嘴砲房列表
           </Link>
+          {viewerPanel && aiRematch && (
+            <RematchAiButton
+              topic={aiRematch.topic}
+              proPosition={aiRematch.proPosition}
+              conPosition={aiRematch.conPosition}
+              side={aiRematch.side}
+              difficulty={aiRematch.difficulty}
+              mode={aiRematch.mode}
+              rounds={aiRematch.rounds}
+            />
+          )}
           <Link
             href={modeHref(match.mode as string)}
             className="rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"

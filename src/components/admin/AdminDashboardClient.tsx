@@ -384,7 +384,7 @@ export default function AdminDashboardClient({ adminRole }: { adminRole: string 
               type="text"
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") fetchUsers(userSearch, statusFilter); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) fetchUsers(userSearch, statusFilter); }}
               placeholder="搜尋暱稱…"
               className="ink-input flex-1 rounded-lg px-3 py-2 text-sm focus:border-cyan-300/55 focus:outline-none"
             />

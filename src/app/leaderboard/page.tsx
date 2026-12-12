@@ -10,10 +10,18 @@ export default async function LeaderboardPage() {
   const supabase = await createClient();
   const admin = createAdminClient();
 
-  const { data: rawProfiles, error } = await supabase
-    .from("profiles")
-    .select("id, nickname, avatar_url, wins, losses, debate_mmr, banter_mmr")
-    .limit(200);
+  // Each tab needs the real top N for its own column: fetch the top 100 per
+  // ranking column (unordered LIMIT could drop the actual leaders) and merge.
+  const cols = "id, nickname, avatar_url, wins, losses, debate_mmr, banter_mmr";
+  const tops = await Promise.all(
+    (["debate_mmr", "banter_mmr", "wins"] as const).map((col) =>
+      supabase.from("profiles").select(cols).order(col, { ascending: false, nullsFirst: false }).limit(100)
+    )
+  );
+  const error = tops.find((t) => t.error)?.error ?? null;
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const t of tops) for (const p of t.data ?? []) merged.set(p.id as string, p);
+  const rawProfiles = error ? null : [...merged.values()];
 
   const userIds = (rawProfiles ?? []).map((p) => p.id as string);
   const statusMap: Record<string, UserStatusRow> = {};

@@ -136,9 +136,11 @@ export default async function ProfilePage() {
           : { data: [] };
 
       const opponentIdByMatch: Record<string, string | null> = {};
+      const aiOpponentMatches = new Set<string>();
       for (const p of allPlayers ?? []) {
         if (p.match_id in sideByMatch && p.side !== sideByMatch[p.match_id]) {
           opponentIdByMatch[p.match_id] = p.user_id;
+          if (p.user_id === null) aiOpponentMatches.add(p.match_id as string); // AI seat
         }
       }
 
@@ -188,9 +190,11 @@ export default async function ProfilePage() {
         );
 
         const opponentId = opponentIdByMatch[m.id] ?? null;
-        const opponentName = opponentId
-          ? (opponentNameMap[opponentId] ?? opponentId.slice(0, 8))
-          : "無對手";
+        const opponentName = aiOpponentMatches.has(m.id as string)
+          ? "天機劍靈（AI）"
+          : opponentId
+            ? (opponentNameMap[opponentId] ?? opponentId.slice(0, 8))
+            : "無對手";
 
         return {
           id: m.id as string,
@@ -323,7 +327,7 @@ export default async function ProfilePage() {
                     </div>
                     <p className="text-xs text-slate-500">
                       vs {match.opponentName} · {modeLabel(match.mode)} ·{" "}
-                      {endedReasonLabel(match.ended_reason)} ·{" "}
+                      {endedReasonLabel(match.ended_reason, match.mode)} ·{" "}
                       {match.is_rated ? "計入戰績" : "不計入戰績"} ·{" "}
                       {formatDateTime(match.when)}
                     </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
 import AdminBadge from "@/components/admin/AdminBadge";
@@ -90,6 +90,7 @@ function statusSubtext(room: LobbyRoomEntry, isDebate: boolean): string | null {
   if (room.status === "finished") {
     if (room.winner_side === "pro") return "正方獲勝";
     if (room.winner_side === "con") return "反方獲勝";
+    // Ran its full course (debate, or 人機嘴砲) and no verdict winner yet.
     if (room.ended_reason === "debate_finished") return "等待 AI 裁判";
   }
   return null;
@@ -123,6 +124,31 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [createOpponent, setCreateOpponent] = useState<"human" | "ai">("human");
+  // Bumped on every "open the form" click so a repeat click still scrolls to it.
+  const [createFocusNonce, setCreateFocusNonce] = useState(0);
+  const createFormRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (createFocusNonce === 0 || !createOpen) return;
+    const el = createFormRef.current;
+    if (!el) return;
+    const reduceMotion =
+      document.documentElement.dataset.reduceMotion === "true" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    el.querySelector<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]), textarea")?.focus({ preventScroll: true });
+  }, [createFocusNonce, createOpen]);
+
+  const openCreateForm = (opponent: "human" | "ai", toggle = false) => {
+    setCreateOpponent(opponent);
+    if (toggle && createOpen && createOpponent === opponent) {
+      setCreateOpen(false);
+      return;
+    }
+    setCreateOpen(true);
+    setCreateFocusNonce((n) => n + 1);
+  };
 
   const allPlayerIds = useMemo(() => {
     const ids: string[] = [];
@@ -448,31 +474,74 @@ export default function LobbyClient({ mode, rooms, currentUserId, myMmr }: Lobby
 
       {/* ── Right: quick match + create room ──────────────── */}
       <div className="order-first min-w-0 lg:order-none">
-        <div className="lg:sticky lg:top-20 lg:space-y-4">
+        {/* Sticky only while the create form is closed: the open form is taller
+            than the viewport and its submit button would be unreachable. */}
+        <div className={`flex flex-col gap-4 ${createOpen ? "" : "lg:sticky lg:top-20"}`}>
+          {isDebate ? (
+            <div className="scroll-card rounded-xl p-4">
+              <p className="serif-display text-sm font-bold text-amber-50">AI 一對一練習</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                與 AI 辯手「天機劍靈」進行完整賽制對練：自選辯題、持方、難度與各階段時間，賽後由天機判官六項評分，並可請天機教練逐則分析。
+              </p>
+              <button
+                type="button"
+                onClick={() => openCreateForm("ai")}
+                className="mt-3 w-full rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 px-3 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"
+              >
+                與 AI 對練
+              </button>
+              <div className="mt-2 flex gap-2 text-xs">
+                <Link href="/practice/prep" className="flex-1 rounded-lg border border-violet-300/20 px-2 py-1.5 text-center text-violet-100 hover:bg-violet-500/10">
+                  備戰推演
+                </Link>
+                <Link href="/profile/growth" className="flex-1 rounded-lg border border-amber-100/15 px-2 py-1.5 text-center text-slate-300 hover:bg-amber-100/[0.04]">
+                  修行紀錄
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="scroll-card rounded-xl p-4">
+              <p className="serif-display text-sm font-bold text-amber-50">人機嘴砲</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                跟「天機劍靈」鬥嘴：自選題目、持方、難度與回合數，你每丟一句，劍靈就接一句回嘴，回合用完由劍靈收尾。練習不計戰績。
+              </p>
+              <button
+                type="button"
+                onClick={() => openCreateForm("ai")}
+                className="mt-3 w-full rounded-lg bg-gradient-to-r from-amber-600 to-rose-700 px-3 py-2 text-sm font-semibold text-amber-50 transition-all hover:brightness-110"
+              >
+                與 AI 嘴砲
+              </button>
+            </div>
+          )}
           <QuickMatchPanel
             mode={mode}
             isLoggedIn={currentUserId !== null}
             myMmr={myMmr}
-            onCreateRoom={() => setCreateOpen((v) => !v)}
+            onCreateRoom={() => openCreateForm("human", true)}
           />
-          <div className={createOpen ? "mt-4 lg:mt-0" : ""}>
-            {createOpen && currentUserId && (
-              <CreateMatchForm
-                mode={mode}
-                currentUserId={currentUserId}
-                open={createOpen}
-                onOpenChange={setCreateOpen}
-              />
-            )}
-            {createOpen && !currentUserId && (
-              <div className="scroll-card rounded-xl p-4 text-center text-sm text-slate-400">
-                <Link href="/auth/login" className="text-cyan-300 hover:underline">
-                  登入
-                </Link>
-                後即可建立房間。
-              </div>
-            )}
-          </div>
+          {createOpen && (
+            <div ref={createFormRef} className="scroll-mt-24">
+              {currentUserId && (
+                <CreateMatchForm
+                  key={createOpponent}
+                  mode={mode}
+                  currentUserId={currentUserId}
+                  open={createOpen}
+                  onOpenChange={setCreateOpen}
+                  defaultOpponent={createOpponent}
+                />
+              )}
+              {!currentUserId && (
+                <div className="scroll-card rounded-xl p-4 text-center text-sm text-slate-400">
+                  <Link href="/auth/login" className="text-cyan-300 hover:underline">
+                    登入
+                  </Link>
+                  後即可建立房間。
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

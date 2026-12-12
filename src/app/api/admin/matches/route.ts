@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
         .in("match_id", matchIds)
     : { data: null };
 
-  const playerUserIds = [...new Set((players ?? []).map((p) => p.user_id as string))];
+  // AI seats have user_id NULL — never pass NULL into a uuid IN filter.
+  const playerUserIds = [...new Set((players ?? []).map((p) => p.user_id as string | null).filter((v): v is string => !!v))];
 
   const { data: profiles } = playerUserIds.length > 0
     ? await admin.from("profiles").select("id, nickname").in("id", playerUserIds)
@@ -43,13 +44,13 @@ export async function GET(request: NextRequest) {
     nicknameMap[p.id as string] = (p.nickname as string | null) ?? null;
   }
 
-  type PlayerRow = { match_id: string; user_id: string; side: string };
+  type PlayerRow = { match_id: string; user_id: string | null; side: string };
   const playersByMatch: Record<string, { user_id: string; nickname: string | null; side: string }[]> = {};
   for (const p of (players ?? []) as PlayerRow[]) {
     if (!playersByMatch[p.match_id]) playersByMatch[p.match_id] = [];
     playersByMatch[p.match_id].push({
-      user_id:  p.user_id,
-      nickname: nicknameMap[p.user_id] ?? null,
+      user_id:  p.user_id ?? "ai",
+      nickname: p.user_id ? (nicknameMap[p.user_id] ?? null) : "天機劍靈（AI）",
       side:     p.side,
     });
   }

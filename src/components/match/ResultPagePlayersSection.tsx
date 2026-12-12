@@ -18,6 +18,8 @@ export interface PlayerInfo {
   banterMmr: number;
   side: string;
   adminBadge?: PublicAdminBadge | null;
+  /** AI seat: no profile / stats to show. */
+  isAi?: boolean;
 }
 
 interface Props {
@@ -62,17 +64,23 @@ function PlayerCard({
           <p className="text-xs text-slate-400">{sideLabel}</p>
         </div>
       </div>
-      <div className="mt-2 flex gap-3 text-xs">
-        <span className="text-green-400">{player.wins}勝</span>
-        <span className="text-red-400">{player.losses}敗</span>
-        <span className="text-slate-400">{total > 0 ? `${winRate}%` : "—"}</span>
-      </div>
-      <button
-        onClick={() => onViewInfo(player)}
-        className="mt-2 self-start text-xs text-cyan-300 transition-colors hover:text-cyan-200"
-      >
-        查看資訊
-      </button>
+      {player.isAi ? (
+        <p className="mt-2 text-xs text-slate-500">AI 練習對手・不計入戰績</p>
+      ) : (
+        <>
+          <div className="mt-2 flex gap-3 text-xs">
+            <span className="text-green-400">{player.wins}勝</span>
+            <span className="text-red-400">{player.losses}敗</span>
+            <span className="text-slate-400">{total > 0 ? `${winRate}%` : "—"}</span>
+          </div>
+          <button
+            onClick={() => onViewInfo(player)}
+            className="mt-2 self-start text-xs text-cyan-300 transition-colors hover:text-cyan-200"
+          >
+            查看資訊
+          </button>
+        </>
+      )}
     </div>
   );
 }

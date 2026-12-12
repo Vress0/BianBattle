@@ -13,6 +13,7 @@ const WATCHED_PREFIXES = [
   "/admin",
   "/ranked",
   "/rooms",
+  "/practice",
 ];
 
 function isWatchedPath(pathname: string): boolean {

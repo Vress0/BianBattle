@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { getAdminMember } from "@/lib/admin";
+import { toPublicJudgement } from "@/lib/ai/judge-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -52,14 +53,15 @@ export async function GET(
     skipReason = "本場未列入裁決。";
   } else if (reason === "surrender" || reason === "timeout" || reason === "timeout_forfeit") {
     skipReason = "本場已由戰局判令決定，不進行天機裁決。";
-  } else if (match.mode === "banter") {
-    skipReason = "修嘴裁決尚未開放。";
+  } else if (match.status === "finished" && reason !== "debate_finished") {
+    // e.g. a human banter room (free-form, ends only by surrender / timeout).
+    skipReason = "本場結束方式不在天機裁決範圍。";
   }
 
   return NextResponse.json({
     ok: true,
     status: judgement ? judgement.status : "no_judgement",
-    judgement: judgement ?? null,
+    judgement: toPublicJudgement(judgement ?? null),
     canTrigger,
     skipReason,
   });

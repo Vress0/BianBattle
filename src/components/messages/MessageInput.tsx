@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useImeEnterGuard } from "@/hooks/useImeEnterGuard";
 
 interface Props {
   onSend: (body: string) => void;
@@ -10,9 +11,10 @@ interface Props {
 
 export default function MessageInput({ onSend, disabled, error }: Props) {
   const [text, setText] = useState("");
+  const ime = useImeEnterGuard();
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !ime.isImeEnter(e)) {
       e.preventDefault();
       submit();
     }
@@ -33,6 +35,7 @@ export default function MessageInput({ onSend, disabled, error }: Props) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
+          {...ime.compositionHandlers}
           disabled={disabled}
           placeholder="輸入訊息… (Enter 送出，Shift+Enter 換行)"
           rows={1}

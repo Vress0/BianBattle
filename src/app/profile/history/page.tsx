@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import type { HistoryMatchRow } from "@/types";
+import { AI_OPPONENT_LABEL } from "@/lib/ai-seat";
 import { getUserMatchResult } from "@/lib/match-display";
 import HistoryPageClient, { type HistoryProfileStats } from "./HistoryPageClient";
 
@@ -109,10 +110,32 @@ export default async function HistoryPage() {
       : { data: [] };
 
   const opponentIdByMatch: Record<string, string | null> = {};
+  const aiOpponentMatches = new Set<string>();
   for (const p of allPlayers ?? []) {
     if (p.match_id in sideByMatch && p.side !== sideByMatch[p.match_id]) {
       opponentIdByMatch[p.match_id] = p.user_id;
+      if (p.user_id === null) aiOpponentMatches.add(p.match_id as string); // AI seat
     }
+  }
+
+  // 天機判官 verdict summaries (readable by any logged-in user via RLS).
+  const { data: judgementRows } =
+    matchIds.length > 0
+      ? await supabase
+          .from("match_judgements")
+          .select("match_id, status, winner_side, pro_score, con_score, provider")
+          .eq("judge_type", "ai")
+          .in("match_id", matchIds)
+      : { data: [] };
+  const judgementByMatch: Record<string, NonNullable<HistoryMatchRow["judgement"]>> = {};
+  for (const j of judgementRows ?? []) {
+    judgementByMatch[j.match_id as string] = {
+      status: j.status as string,
+      winner_side: (j.winner_side as string | null) ?? null,
+      pro_score: (j.pro_score as number | null) ?? null,
+      con_score: (j.con_score as number | null) ?? null,
+      is_mock: j.provider === "mock",
+    };
   }
 
   const opponentIds = [
@@ -163,8 +186,10 @@ export default async function HistoryPage() {
     const userSide = sideByMatch[m.id] ?? "pro";
     const opponentId = opponentIdByMatch[m.id] ?? null;
     const oppProfile = opponentId ? opponentProfileMap[opponentId] : null;
-    const opponentName =
-      oppProfile?.nickname ?? (opponentId ? opponentId.slice(0, 8) : "無對手");
+    const opponentIsAi = aiOpponentMatches.has(m.id as string);
+    const opponentName = opponentIsAi
+      ? AI_OPPONENT_LABEL
+      : (oppProfile?.nickname ?? (opponentId ? opponentId.slice(0, 8) : "無對手"));
 
     return {
       id: m.id,
@@ -190,6 +215,8 @@ export default async function HistoryPage() {
       ),
       isBookmarked: bookmarkedSet.has(m.id as string),
       noteContent: notesByMatch[m.id as string] ?? null,
+      opponentIsAi,
+      judgement: judgementByMatch[m.id as string] ?? null,
     };
   });
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { settleMatch } from "@/lib/match-settlement";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -25,11 +26,12 @@ export async function POST(
 
   const { data: match } = await admin
     .from("matches")
-    .select("id, status, started_at, ended_at, mode")
+    .select("*")
     .eq("id", matchId)
     .single();
 
   if (!match) return NextResponse.json({ error: "找不到比賽" }, { status: 404 });
+  const isAiMatch = match.has_ai === true;
   if (match.status !== "active") return NextResponse.json({ error: "比賽不在進行中" }, { status: 400 });
   if (match.ended_at) return NextResponse.json({ error: "比賽已結束" }, { status: 400 });
 
@@ -90,7 +92,9 @@ export async function POST(
       ended_reason: "surrender",
       surrendered_by: user.id,
       winner_side: winnerSide,
-      is_rated: true,
+      // is_rated keeps the value set at creation (queue matches only);
+      // practice matches against AI never count toward the ladder.
+      ...(isAiMatch ? { is_rated: false } : {}),
       updated_at: now,
     })
     .eq("id", matchId)
@@ -101,7 +105,9 @@ export async function POST(
     return NextResponse.json({ error: "比賽已結束" }, { status: 400 });
   }
 
-  // Update stats (protected by ended_at check above — only runs once)
+  // Settlement — atomic and exactly once (DB function; see
+  // src/lib/match-settlement.ts). Only the request that finished the match
+  // reaches this point, and the function itself refuses a second run.
   const { data: opponentPlayer } = await admin
     .from("match_players")
     .select("user_id")
@@ -109,25 +115,13 @@ export async function POST(
     .eq("side", winnerSide)
     .maybeSingle();
 
-  const playerIds = [user.id, ...(opponentPlayer ? [opponentPlayer.user_id] : [])];
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, wins, losses")
-    .in("id", playerIds);
-
-  for (const profile of profiles ?? []) {
-    if (profile.id === user.id) {
-      await admin
-        .from("profiles")
-        .update({ losses: (profile.losses ?? 0) + 1 })
-        .eq("id", profile.id);
-    } else {
-      await admin
-        .from("profiles")
-        .update({ wins: (profile.wins ?? 0) + 1 })
-        .eq("id", profile.id);
-    }
-  }
+  const opponentUserId = typeof opponentPlayer?.user_id === "string" ? opponentPlayer.user_id : null;
+  const playerIds = [user.id, ...(opponentUserId ? [opponentUserId] : [])];
+  const settlement = await settleMatch(
+    admin,
+    matchId,
+    isAiMatch ? undefined : { winnerUserId: opponentUserId, loserUserId: user.id }
+  );
 
   await admin
     .from("match_players")
@@ -136,7 +130,7 @@ export async function POST(
   await admin.from("match_typing_status").delete().eq("match_id", matchId);
 
   // Clear status for both players — match is over
-  const allPlayerIds = [user.id, ...(opponentPlayer ? [opponentPlayer.user_id] : [])];
+  const allPlayerIds = playerIds;
   for (const uid of allPlayerIds) {
     await admin.from("user_statuses").upsert(
       { user_id: uid, status: "online", current_match_id: null, current_mode: null, last_seen_at: now, updated_at: now },
@@ -144,5 +138,10 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ ok: true, rated: true, reason: "surrender" });
+  return NextResponse.json({
+    ok: true,
+    rated: !isAiMatch && match.is_rated === true,
+    reason: "surrender",
+    settlement: settlement.status,
+  });
 }

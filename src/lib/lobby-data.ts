@@ -47,6 +47,7 @@ export async function fetchLobbyData(mode: "debate" | "banter"): Promise<LobbyDa
     banter_mmr: number | null;
   }
   const profileMap: Record<string, ProfileRow> = {};
+  const aiMatchIds = new Set<string>();
   const playersByMatch: Record<string, { pro: LobbySlot; con: LobbySlot }> = {};
 
   if (matchIds.length > 0) {
@@ -55,7 +56,7 @@ export async function fetchLobbyData(mode: "debate" | "banter"): Promise<LobbyDa
       .select("match_id, side, user_id")
       .in("match_id", matchIds);
 
-    const userIds = [...new Set((players ?? []).map((p) => p.user_id as string))];
+    const userIds = [...new Set((players ?? []).map((p) => p.user_id as string | null).filter((v): v is string => !!v))];
     if (user && !userIds.includes(user.id)) userIds.push(user.id);
     let adminBadges: Record<string, PublicAdminBadge> = {};
 
@@ -81,8 +82,15 @@ export async function fetchLobbyData(mode: "debate" | "banter"): Promise<LobbyDa
       }
     }
 
+    // AI practice matches have a seat with user_id NULL — they are personal
+    // practice, not joinable rooms, so the public lobby skips them.
+    for (const p of players ?? []) {
+      if (p.user_id === null) aiMatchIds.add(p.match_id as string);
+    }
+
     for (const p of players ?? []) {
       const matchId = p.match_id as string;
+      if (aiMatchIds.has(matchId)) continue;
       if (!playersByMatch[matchId]) {
         playersByMatch[matchId] = { pro: { ...EMPTY_SLOT }, con: { ...EMPTY_SLOT } };
       }
@@ -117,7 +125,7 @@ export async function fetchLobbyData(mode: "debate" | "banter"): Promise<LobbyDa
     }
   }
 
-  const rooms: LobbyRoomEntry[] = (matches ?? []).map((m) => {
+  const rooms: LobbyRoomEntry[] = (matches ?? []).filter((m) => !aiMatchIds.has(m.id as string)).map((m) => {
     const slots = playersByMatch[m.id as string] ?? { pro: { ...EMPTY_SLOT }, con: { ...EMPTY_SLOT } };
     return {
       id: m.id as string,

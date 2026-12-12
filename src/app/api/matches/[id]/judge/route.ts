@@ -1,24 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
+import { settleMatch } from "@/lib/match-settlement";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserSafe } from "@/lib/auth/get-current-user";
 import { getAdminMember } from "@/lib/admin";
-import { buildJudgeInput } from "@/lib/ai/judge-prompt";
-import { resolveJudgeProvider, runJudge } from "@/lib/ai/judge";
-import { validateJudgeResult } from "@/lib/ai/judge-schema";
+import { runJudge } from "@/lib/ai/judge";
+import { resolveJudgeProvider } from "@/lib/ai/judge-provider";
+import { executeJudgement } from "@/lib/ai/judge-service";
+import { createSupabaseJudgementStore, JudgementStoreError, type JudgementRecord } from "@/lib/ai/judge-store";
+import { loadJudgeInput, toPublicJudgement } from "@/lib/ai/judge-loader";
+import { judgePromptVersionFor } from "@/lib/ai/judge-prompt";
 
 export const dynamic = "force-dynamic";
+// Must stay below JUDGING_STALE_MS (150 s) in judge-service: worst case is
+// 2 attempts × 45 s timeout + backoff ≈ 92 s.
+export const maxDuration = 120;
 
-const JUDGING_STALE_MS = 2 * 60 * 1000;
-
-function publicJudgeErrorMessage(err: unknown): string {
-  if (err instanceof Error && err.name === "GeminiJudgeError") {
-    return err.message.replace(/gemini/gi, "天機判官").replace(/google/gi, "天機判官").slice(0, 160);
-  }
-  return "天機推演失敗，請稍後重試";
-}
-
-// POST /api/matches/[id]/judge — 請天機裁決 (post-match, debate_finished only)
+// POST /api/matches/[id]/judge — 請天機裁決 (post-match, debate_finished only).
+// Debate → 天機裁決 (six dimensions); banter that ran its full course (人機嘴砲)
+// → 修嘴裁決 (five dimensions). Same claim / store / settlement path.
 export async function POST(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -35,7 +35,7 @@ export async function POST(
 
   const { data: match } = await admin
     .from("matches")
-    .select("id, title, topic, mode, format, status, ended_reason, winner_side, started_at, ended_at")
+    .select("*") // includes phase_config when migrated; absent → classic format
     .eq("id", matchId)
     .single();
   if (!match) {
@@ -56,51 +56,48 @@ export async function POST(
     return NextResponse.json({ error: "戰局尚未收卷，不能裁決" }, { status: 400 });
   }
 
-  const nowIso = new Date().toISOString();
-
-  // Existing judgement short-circuits
-  const { data: existing } = await admin
-    .from("match_judgements")
-    .select("*")
-    .eq("match_id", matchId)
-    .eq("judge_type", "ai")
-    .maybeSingle();
-
-  if (existing) {
-    if (existing.status === "completed" || existing.status === "skipped") {
-      return NextResponse.json({ ok: true, judgement: existing });
+  const store = createSupabaseJudgementStore(admin);
+  let existing: JudgementRecord | null;
+  try {
+    existing = await store.get(matchId);
+  } catch (err) {
+    if (err instanceof JudgementStoreError) {
+      return NextResponse.json({ error: "讀取裁決紀錄失敗，請稍後再試" }, { status: 503 });
     }
-    if (
-      existing.status === "judging" &&
-      Date.now() - new Date(existing.updated_at as string).getTime() < JUDGING_STALE_MS
-    ) {
-      return NextResponse.json({ ok: true, judgement: existing });
-    }
-    // failed or stale judging → retry below
+    throw err;
   }
 
-  const upsertJudgement = async (fields: Record<string, unknown>) => {
+  // Finished verdicts / skips short-circuit before any work.
+  if (existing && (existing.status === "completed" || existing.status === "skipped")) {
+    // Idempotent: finishes a settlement that a previous request may have
+    // missed (crash between verdict and settlement). No-op when settled.
+    if (existing.status === "completed" && match.status === "finished") await settleMatch(admin, matchId);
+    return NextResponse.json({ ok: true, outcome: "already_completed", judgement: toPublicJudgement(existing) });
+  }
+
+  // Skip cases — recorded once, returned forever. provider="system" so a
+  // skip is never mistaken for a mock or real-model verdict.
+  const reason = match.ended_reason as string | null;
+  const skipWith = async (message: string) => {
+    const nowIso = new Date().toISOString();
     const { data } = await admin
       .from("match_judgements")
       .upsert(
-        { match_id: matchId, judge_type: "ai", updated_at: nowIso, ...fields },
+        {
+          match_id: matchId,
+          judge_type: "ai",
+          status: "skipped",
+          provider: "system",
+          model_name: null,
+          summary: message,
+          error_message: null,
+          updated_at: nowIso,
+        },
         { onConflict: "match_id,judge_type" }
       )
       .select("*")
       .single();
-    return data;
-  };
-
-  // Skip cases — recorded once, returned forever
-  const reason = match.ended_reason as string | null;
-  const skipWith = async (message: string) => {
-    const row = await upsertJudgement({
-      status: "skipped",
-      provider: "mock",
-      summary: message,
-      error_message: null,
-    });
-    return NextResponse.json({ ok: true, judgement: row });
+    return NextResponse.json({ ok: true, outcome: "already_completed", judgement: toPublicJudgement(data) });
   };
 
   if (match.status === "cancelled" || reason === "grace_leave" || reason === "grace_surrender" || reason === "cancelled") {
@@ -109,102 +106,50 @@ export async function POST(
   if (reason === "surrender" || reason === "timeout" || reason === "timeout_forfeit") {
     return skipWith("本場已由戰局判令決定，不進行天機裁決。");
   }
-  if (match.mode === "banter") {
-    return skipWith("修嘴裁決尚未開放。");
-  }
   if (reason !== "debate_finished") {
     return skipWith("本場結束方式不在天機裁決範圍。");
   }
 
-  // Mark judging
-  await upsertJudgement({ status: "judging", error_message: null });
-  const resolvedForFailure = resolveJudgeProvider();
-
+  let result: Awaited<ReturnType<typeof executeJudgement>>;
   try {
-    // Transcript + nicknames (nicknames only — never emails/auth rows)
-    const proId = (players ?? []).find((p) => p.side === "pro")?.user_id ?? null;
-    const conId = (players ?? []).find((p) => p.side === "con")?.user_id ?? null;
-    const ids = [proId, conId].filter(Boolean) as string[];
-    const { data: profiles } = ids.length
-      ? await admin.from("profiles").select("id, nickname").in("id", ids)
-      : { data: [] as { id: string; nickname: string | null }[] };
-    const nick = (id: string | null, fallback: string) =>
-      (id && (profiles ?? []).find((p) => p.id === id)?.nickname) || fallback;
-
-    const { data: rows } = await admin
-      .from("match_messages")
-      .select("side, content, phase, message_type, created_at")
-      .eq("match_id", matchId)
-      .order("created_at", { ascending: true })
-      .limit(100);
-
-    const input = buildJudgeInput(
-      {
-        id: match.id,
-        title: match.title,
-        topic: match.topic ?? null,
-        mode: match.mode,
-        format: match.format,
-        status: match.status,
-        ended_reason: reason,
-        started_at: match.started_at ?? null,
-        ended_at: match.ended_at ?? null,
-      },
-      nick(proId, "正方"),
-      nick(conId, "反方"),
-      rows ?? []
-    );
-
-    const { provider, model, result: rawResult } = await runJudge(input);
-    const validated = validateJudgeResult(rawResult);
-    if (!validated.ok) {
-      const row = await upsertJudgement({
-        status: "failed",
-        provider,
-        model_name: model,
-        error_message: `裁決格式驗證失敗：${validated.error}`,
-      });
-      return NextResponse.json({ ok: true, judgement: row });
-    }
-    const r = validated.result;
-
-    const row = await upsertJudgement({
-      status: "completed",
-      provider,
-      model_name: model,
-      winner_side: r.winner_side,
-      pro_score: r.pro_score,
-      con_score: r.con_score,
-      summary: r.summary,
-      pro_feedback: r.pro_feedback,
-      con_feedback: r.con_feedback,
-      key_reasoning: r.key_reasoning,
-      best_arguments: r.best_arguments,
-      weaknesses: r.weaknesses,
-      action_analysis: r.action_analysis,
-      raw_result: rawResult,
-      error_message: null,
-      judged_at: nowIso,
+    result = await executeJudgement(matchId, {
+      store,
+      resolveProvider: () => resolveJudgeProvider(),
+      loadInput: () => loadJudgeInput(admin, match, reason),
+      runJudge: (input, provider) => runJudge(input, provider),
+      log: (message, detail) => console.warn(message, detail),
+      promptVersion: judgePromptVersionFor(match.mode as string),
     });
-
-    // Write the verdict winner back onto the match (draw stays null; no
-    // wins/losses, no MMR — that's a later feature).
-    if (!match.winner_side && (r.winner_side === "pro" || r.winner_side === "con")) {
-      await admin
-        .from("matches")
-        .update({ winner_side: r.winner_side, updated_at: nowIso })
-        .eq("id", matchId)
-        .is("winner_side", null);
-    }
-
-    return NextResponse.json({ ok: true, judgement: row });
   } catch (err) {
-    const row = await upsertJudgement({
-      status: "failed",
-      provider: resolvedForFailure.provider,
-      model_name: resolvedForFailure.model,
-      error_message: publicJudgeErrorMessage(err),
-    });
-    return NextResponse.json({ ok: true, judgement: row });
+    // Store failures only (provider errors are recorded as status=failed).
+    // A claimed row left in 'judging' becomes re-claimable after the stale
+    // window, so the user can retry.
+    console.error("[judge] store error", err instanceof Error ? err.name : err);
+    return NextResponse.json({ error: "天機裁決紀錄寫入失敗，請稍後再試" }, { status: 503 });
   }
+
+  // Write the verdict winner back onto the match (draw stays null), then
+  // settle. Settlement is exactly-once in the DB function and derives the
+  // outcome from the stored verdict, so a repeated judge request or a retry
+  // after a crash can never double count. AI practice: marked settled, no
+  // stats. Before the settlement migration this is a no-op (as before: no
+  // wins/losses from verdicts).
+  const row = result.row;
+  if (
+    result.outcome === "completed" &&
+    row &&
+    !match.winner_side &&
+    (row.winner_side === "pro" || row.winner_side === "con")
+  ) {
+    await admin
+      .from("matches")
+      .update({ winner_side: row.winner_side, updated_at: new Date().toISOString() })
+      .eq("id", matchId)
+      .is("winner_side", null);
+  }
+  if (row && row.status === "completed") {
+    await settleMatch(admin, matchId);
+  }
+
+  return NextResponse.json({ ok: true, outcome: result.outcome, judgement: toPublicJudgement(row) });
 }

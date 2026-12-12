@@ -106,7 +106,9 @@ export async function POST(
       status: "active",
       created_by: invite.inviter_id as string,
       started_at: now,
-      is_rated: true,
+      // Friend challenges are casual: MMR only moves in matchmaking-queue
+      // matches (prevents friends trading rating). Wins/losses still count.
+      is_rated: false,
     })
     .select("id")
     .single();

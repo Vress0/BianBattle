@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { BANTER_RUBRIC_VERSION, rubricForVersion, type JudgeRubric } from "@/lib/ai/judge-schema";
+import type { Citation, DimensionScore, KeyClash } from "@/lib/ai/judge-schema";
 
-// 天機裁決面板 — post-match verdict UI. Real-provider verdicts stay inside
+// 天機裁決面板 — post-match verdict UI for debate (天機裁決, six dimensions)
+// and banter (修嘴裁決, five dimensions); the stored rubric_version decides
+// which rubric and wording are shown. Real-provider verdicts stay inside
 // BianBattle's worldbuilding; mock verdicts remain marked as dev-mode.
 
 interface ActionSide {
@@ -31,6 +35,21 @@ interface JudgementRow {
   weaknesses: { pro: string[]; con: string[] } | null;
   action_analysis: { pro: ActionSide; con: ActionSide } | null;
   error_message: string | null;
+  // rubric v2 (null on older verdicts)
+  rubric_version?: string | null;
+  dimension_scores?: { pro: Record<string, DimensionScore>; con: Record<string, DimensionScore> } | null;
+  key_clashes?: KeyClash[] | null;
+  citations?: Citation[] | null;
+  improvements?: { pro: string[]; con: string[] } | null;
+  audit?: {
+    is_mock: boolean;
+    transcript_complete: boolean | null;
+    omitted_messages: number;
+    truncated_messages: number;
+    passes: number;
+    winner_agreement: boolean | null;
+    max_dimension_gap: number | null;
+  } | null;
 }
 
 interface JudgementResponse {
@@ -54,8 +73,8 @@ const ACTION_SEALS: { key: keyof Omit<ActionSide, "comment">; glyph: string; lab
 ];
 
 const JUDGE_POLL_MS = 2000;
-const FORBIDDEN_PUBLIC_TERMS = /gemini-2\.5-flash|gemini|google|model_name|provider/gi;
-const HAS_FORBIDDEN_PUBLIC_TERMS = /gemini-2\.5-flash|gemini|google|model_name|provider/i;
+const FORBIDDEN_PUBLIC_TERMS = /gemini-2\.5-flash|gemini|google|gpt-[\w.-]+|chatgpt|openai|model_name|provider/gi;
+const HAS_FORBIDDEN_PUBLIC_TERMS = /gemini-2\.5-flash|gemini|google|gpt-[\w.-]+|chatgpt|openai|model_name|provider/i;
 
 function publicJudgeText(text: string | null | undefined): string | null {
   if (!text) return null;
@@ -207,6 +226,9 @@ export default function AiJudgementPanel({
   }, [autoTrigger, busy, data, triggerJudge]);
 
   const j = data?.judgement ?? null;
+  const rubric = rubricForVersion(j?.rubric_version);
+  const isBanterVerdict = j?.rubric_version === BANTER_RUBRIC_VERSION;
+  const verdictName = isBanterVerdict ? "修嘴裁決" : "天機裁決";
 
   const resultLabel =
     j?.winner_side === "pro" ? "正方勝" : j?.winner_side === "con" ? "反方勝" : j?.winner_side === "draw" ? "平局" : "待裁決";
@@ -324,8 +346,12 @@ export default function AiJudgementPanel({
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="grid min-w-0 flex-1 gap-1 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:items-center sm:gap-x-4">
           <div className="min-w-0">
-            <p className="serif-display truncate text-sm font-bold text-amber-50">天機裁決已落</p>
-            {j.provider === "mock" && <p className="mt-0.5 text-[10px] text-slate-500">開發模式裁決</p>}
+            <p className="serif-display truncate text-sm font-bold text-amber-50">{verdictName}已落</p>
+            {j.provider === "mock" && (
+              <p className="mt-1 inline-block rounded border border-rose-300/50 bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-bold text-rose-200">
+                MOCK 測試裁決・非真實 AI
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span
@@ -382,15 +408,15 @@ export default function AiJudgementPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-200/80">
-              天機閣・AI JUDGE
+              {isBanterVerdict ? "天機閣・修嘴裁決" : "天機閣・AI JUDGE"}
             </p>
             {inModal && <h2 className="serif-display mt-1 text-xl font-bold text-amber-50">天機判官</h2>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {j?.status === "completed" && (
               j.provider === "mock" ? (
-                <span className="talisman-badge rounded-full px-2.5 py-0.5 text-[10px] font-semibold">
-                  開發模式裁決・非正式 AI 判斷
+                <span className="rounded-full border border-rose-300/60 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-100">
+                  MOCK 測試模式・非真實 AI 裁決
                 </span>
               ) : (
                 <span className="rounded-full border border-cyan-300/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-[0_0_14px_-8px_rgba(34,211,238,0.8)]">
@@ -479,6 +505,11 @@ export default function AiJudgementPanel({
         {/* ── completed ── */}
         {j?.status === "completed" && (
           <div className="mt-4 space-y-5">
+            {j.provider === "mock" && (
+              <div className="rounded-xl border border-rose-300/40 bg-rose-500/10 px-4 py-2.5 text-xs leading-relaxed text-rose-100">
+                此裁決由 <span className="font-bold">MOCK 測試模式</span> 依出招統計規則產生，未呼叫任何真實 AI 模型，分數與評語僅供開發測試，不代表正式裁判結果。
+              </div>
+            )}
             {/* Verdict seal + scores */}
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center sm:gap-8">
               <div
@@ -512,10 +543,60 @@ export default function AiJudgementPanel({
               </div>
             )}
 
+            {/* 六項（辯論）／五項（嘴砲）評分 */}
+            {j.dimension_scores && <DimensionTable scores={j.dimension_scores} rubric={rubric} />}
+
+            {/* 關鍵爭點／名場面 */}
+            {j.key_clashes && j.key_clashes.length > 0 && (
+              <ClashList clashes={j.key_clashes} title={isBanterVerdict ? "名場面" : "關鍵爭點"} />
+            )}
+
+            {/* 判定引用 */}
+            {j.citations && j.citations.length > 0 && <CitationList citations={j.citations} />}
+
+            {/* 改善建議 */}
+            {j.improvements && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["pro", "con"] as const).map((side) => (
+                  <div
+                    key={side}
+                    className={`rounded-xl border bg-[#0a1020] px-4 py-3 ${side === "pro" ? "border-cyan-800/50" : "border-amber-800/50"}`}
+                  >
+                    <p className={`text-xs font-semibold ${side === "pro" ? "text-cyan-300" : "text-amber-300"}`}>
+                      {side === "pro" ? "正方改善建議" : "反方改善建議"}
+                    </p>
+                    <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-slate-300">
+                      {j.improvements![side].map((item, i) => (
+                        <li key={i} className="break-words">{publicJudgeText(item)}</li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 稽核資訊 */}
+            {j.audit && (
+              <div className="space-y-1 rounded-xl border border-slate-800 bg-[#0a1020] px-4 py-2.5 text-[11px] leading-relaxed text-slate-500">
+                {j.audit.transcript_complete === false && (
+                  <p className="text-amber-300/90">
+                    ⚠ 本場逐字稿較長，裁決時有 {j.audit.truncated_messages} 則發言被截短、{j.audit.omitted_messages} 則被省略；判官已被告知不得臆測省略內容。
+                  </p>
+                )}
+                {j.audit.passes > 1 && (
+                  <p>
+                    一致性檢查：兩次獨立評分{j.audit.winner_agreement ? "勝負一致" : "勝負不一致（已依平均分數判定）"}
+                    {j.audit.max_dimension_gap !== null && `，單項最大差距 ${j.audit.max_dimension_gap} 分`}。
+                  </p>
+                )}
+                <p>總分由系統依{rubric.countLabel}分數加總；引用經比對確認為本場實際發言。</p>
+              </div>
+            )}
+
             {/* 朱筆批註 */}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Feedback side="pro" text={j.pro_feedback} best={j.best_arguments?.pro} weak={j.weaknesses?.pro} />
-              <Feedback side="con" text={j.con_feedback} best={j.best_arguments?.con} weak={j.weaknesses?.con} />
+              <Feedback side="pro" text={j.pro_feedback} best={j.best_arguments?.pro} weak={j.weaknesses?.pro} banter={isBanterVerdict} />
+              <Feedback side="con" text={j.con_feedback} best={j.best_arguments?.con} weak={j.weaknesses?.con} banter={isBanterVerdict} />
             </div>
 
             {/* 論駁問破 四章 */}
@@ -613,11 +694,13 @@ function Feedback({
   text,
   best,
   weak,
+  banter = false,
 }: {
   side: "pro" | "con";
   text: string | null;
   best?: string[];
   weak?: string[];
+  banter?: boolean;
 }) {
   const border = side === "pro" ? "border-l-cyan-400/60" : "border-l-amber-400/60";
   const safeText = publicJudgeText(text);
@@ -631,13 +714,13 @@ function Feedback({
       {safeText && <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-300">{safeText}</p>}
       {safeBest && safeBest.length > 0 && (
         <p className="mt-2 break-words text-xs text-slate-500">
-          <span className="text-amber-200/70">佳句：</span>
+          <span className="text-amber-200/70">{banter ? "最佳嘴砲：" : "佳句："}</span>
           {safeBest.join("／")}
         </p>
       )}
       {safeWeak && safeWeak.length > 0 && (
         <p className="mt-1 break-words text-xs text-slate-500">
-          <span className="text-rose-300/70">弱點：</span>
+          <span className="text-rose-300/70">{banter ? "失誤：" : "弱點："}</span>
           {safeWeak.join("；")}
         </p>
       )}
@@ -645,10 +728,100 @@ function Feedback({
   );
 }
 
+const SIDE_TEXT = { pro: "text-cyan-200", con: "text-amber-200" } as const;
+
+function DimensionTable({
+  scores,
+  rubric,
+}: {
+  scores: { pro: Record<string, DimensionScore>; con: Record<string, DimensionScore> };
+  rubric: JudgeRubric;
+}) {
+  return (
+    <div className="rounded-xl border border-amber-100/15 bg-[#0a1020] px-4 py-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-amber-200/70">{rubric.countLabel}評分</p>
+      <div className="mt-2 space-y-2.5">
+        {rubric.dimensions.map((dim) => {
+          const p = scores.pro[dim.key];
+          const c = scores.con[dim.key];
+          // A stored verdict always matches its rubric; skip defensively if not.
+          if (!p || !c) return null;
+          return (
+            <details key={dim.key} className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-xs">
+                <span className="w-24 shrink-0 text-slate-300">{dim.label}</span>
+                <span className={`w-12 shrink-0 text-right font-mono ${SIDE_TEXT.pro}`}>{p.score}/{dim.max}</span>
+                <span className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-800">
+                  <span className="h-full bg-cyan-500/80" style={{ width: `${(p.score / dim.max) * 50}%` }} />
+                  <span className="ml-auto h-full bg-amber-500/80" style={{ width: `${(c.score / dim.max) * 50}%` }} />
+                </span>
+                <span className={`w-12 shrink-0 font-mono ${SIDE_TEXT.con}`}>{c.score}/{dim.max}</span>
+                <span className="text-slate-600 transition-transform group-open:rotate-90">›</span>
+              </summary>
+              <div className="mt-1.5 grid gap-1.5 pl-1 text-[11px] leading-relaxed sm:grid-cols-2">
+                <p className="break-words text-slate-400"><span className={SIDE_TEXT.pro}>正方：</span>{publicJudgeText(p.reason)}</p>
+                <p className="break-words text-slate-400"><span className={SIDE_TEXT.con}>反方：</span>{publicJudgeText(c.reason)}</p>
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ClashList({ clashes, title }: { clashes: KeyClash[]; title: string }) {
+  const verdictLabel = { pro: "正方佔優", con: "反方佔優", even: "勢均力敵" } as const;
+  return (
+    <div className="rounded-xl border border-amber-100/15 bg-[#0a1020] px-4 py-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-amber-200/70">{title}</p>
+      <div className="mt-2 space-y-3">
+        {clashes.map((k, i) => (
+          <div key={i} className="border-l-2 border-amber-200/20 pl-3">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-amber-50">
+              <span className="break-words">{publicJudgeText(k.issue)}</span>
+              <span
+                className={`rounded-full px-2 py-px text-[10px] ${
+                  k.verdict === "pro" ? "bg-cyan-500/15 text-cyan-200" : k.verdict === "con" ? "bg-amber-500/15 text-amber-200" : "bg-slate-700/50 text-slate-300"
+                }`}
+              >
+                {verdictLabel[k.verdict]}
+              </span>
+            </p>
+            <p className="mt-1 break-words text-xs text-slate-400"><span className={SIDE_TEXT.pro}>正方：</span>{publicJudgeText(k.pro_view)}</p>
+            <p className="mt-0.5 break-words text-xs text-slate-400"><span className={SIDE_TEXT.con}>反方：</span>{publicJudgeText(k.con_view)}</p>
+            <p className="mt-1 break-words text-xs leading-relaxed text-slate-300">{publicJudgeText(k.analysis)}</p>
+            {k.evidence_seqs.length > 0 && (
+              <p className="mt-0.5 text-[10px] text-slate-600">相關發言：{k.evidence_seqs.map((s) => `#${s}`).join("、")}</p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CitationList({ citations }: { citations: Citation[] }) {
+  return (
+    <div className="rounded-xl border border-amber-100/15 bg-[#0a1020] px-4 py-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-amber-200/70">判定依據・發言引用</p>
+      <ul className="mt-2 space-y-2">
+        {citations.map((c, i) => (
+          <li key={i} className="text-xs leading-relaxed">
+            <span className={`mr-1 font-mono ${SIDE_TEXT[c.side]}`}>#{c.seq} {c.side === "pro" ? "正方" : "反方"}</span>
+            <span className="break-words text-slate-200">「{c.quote}」</span>
+            <span className="block break-words text-slate-500">— {publicJudgeText(c.usage)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function emptyRow(): JudgementRow {
   return {
     status: "failed",
-    provider: "mock",
+    provider: "unknown",
     model_name: null,
     winner_side: null,
     pro_score: null,

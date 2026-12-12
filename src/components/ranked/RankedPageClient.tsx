@@ -13,7 +13,6 @@ import {
 } from "@/lib/rank";
 import type { DebateRankInfo, BanterRankInfo } from "@/lib/rank";
 import type { UnifiedRankTier } from "@/lib/constants";
-import { MOCK_CURRENT_PLAYER } from "@/lib/mockData";
 import RankIcon from "@/components/brand/RankIcon";
 
 type RealmMode = "debate" | "banter";
@@ -76,7 +75,19 @@ function slotStyle(offset: number): CSSProperties {
   };
 }
 
-export default function RankedPageClient() {
+export interface RankedPlayerData {
+  debateMmr: number;
+  banterMmr: number;
+  wins: number;
+  losses: number;
+}
+
+export type RankedPlayerState =
+  | { status: "ok"; player: RankedPlayerData }
+  | { status: "anonymous" }
+  | { status: "error" };
+
+export default function RankedPageClient({ me }: { me: RankedPlayerState }) {
   const [activeMode, setActiveMode] = useState<RealmMode>("debate");
   const [selectedIdx, setSelectedIdx] = useState(0);
 
@@ -118,12 +129,10 @@ export default function RankedPageClient() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [ranks.length]);
 
-  const debateRankInfo = getDebateRankFromMmr(MOCK_CURRENT_PLAYER.debateMMR);
-  const banterRankInfo = getBanterRankFromMmr(MOCK_CURRENT_PLAYER.banterMMR);
-  const debateProgress = unifiedRankProgressPercent(MOCK_CURRENT_PLAYER.debateMMR);
-  const banterProgress = unifiedRankProgressPercent(MOCK_CURRENT_PLAYER.banterMMR);
-  const debateToNext = unifiedMmrToNextRank(MOCK_CURRENT_PLAYER.debateMMR);
-  const banterToNext = unifiedMmrToNextRank(MOCK_CURRENT_PLAYER.banterMMR);
+  const player = me.status === "ok" ? me.player : null;
+  const debateRankInfo = player ? getDebateRankFromMmr(player.debateMmr) : null;
+  const banterRankInfo = player ? getBanterRankFromMmr(player.banterMmr) : null;
+  const decided = player ? player.wins + player.losses : 0;
 
   return (
     <div className="space-y-8">
@@ -298,22 +307,42 @@ export default function RankedPageClient() {
       {/* ── Personal rank cards ───────────────────────────── */}
       <section>
         <h2 className="serif-display mb-4 text-lg font-semibold text-amber-50">目前境界</h2>
-        <div className="grid gap-5 md:grid-cols-2">
-          <PersonalRankCard
-            rankInfo={debateRankInfo}
-            mmr={MOCK_CURRENT_PLAYER.debateMMR}
-            progress={debateProgress}
-            toNext={debateToNext}
-            color="indigo"
-          />
-          <PersonalRankCard
-            rankInfo={banterRankInfo}
-            mmr={MOCK_CURRENT_PLAYER.banterMMR}
-            progress={banterProgress}
-            toNext={banterToNext}
-            color="amber"
-          />
-        </div>
+        {me.status === "anonymous" && (
+          <div className="scroll-card rounded-2xl p-6 text-sm text-slate-300">
+            登入後即可查看你的論道與修嘴境界。
+            <Link href="/auth/login?next=/ranked" className="ml-2 text-amber-200 underline">登入</Link>
+          </div>
+        )}
+        {me.status === "error" && (
+          <div className="rounded-2xl border border-rose-300/20 bg-rose-500/10 p-6 text-sm text-rose-200" role="alert">
+            暫時無法讀取你的境界資料，請稍後重新整理。
+          </div>
+        )}
+        {player && debateRankInfo && banterRankInfo && (
+          <>
+            <div className="grid gap-5 md:grid-cols-2">
+              <PersonalRankCard
+                rankInfo={debateRankInfo}
+                mmr={player.debateMmr}
+                progress={unifiedRankProgressPercent(player.debateMmr)}
+                toNext={unifiedMmrToNextRank(player.debateMmr)}
+                color="indigo"
+              />
+              <PersonalRankCard
+                rankInfo={banterRankInfo}
+                mmr={player.banterMmr}
+                progress={unifiedRankProgressPercent(player.banterMmr)}
+                toNext={unifiedMmrToNextRank(player.banterMmr)}
+                color="amber"
+              />
+            </div>
+            <p className="mt-3 text-sm text-slate-400">
+              真人對戰 {player.wins} 勝 {player.losses} 負
+              {decided > 0 ? ` · 勝率 ${Math.round((player.wins / decided) * 1000) / 10}%` : " · 尚無勝負紀錄"}
+              <Link href="/profile/growth" className="ml-3 text-amber-200 underline">查看修行紀錄與排位積分變化</Link>
+            </p>
+          </>
+        )}
       </section>
 
       {/* ── Rules ─────────────────────────────────────────── */}
@@ -321,10 +350,11 @@ export default function RankedPageClient() {
         <h2 className="serif-display mb-4 font-semibold text-amber-50">排位規則</h2>
         <ul className="space-y-2 text-sm text-slate-400">
           {[
-            "勝利獲得 MMR，敗場扣除 MMR，差距越大增減幅越明顯",
-            "每賽季結束後段位衰退，維持活躍需每週完成對戰",
-            "AI 裁判公正評分，杜絕刷排位行為",
-            "論道境界與修嘴境界完全獨立計算",
+            "只有「快速匹配」的真人對戰計入排位；AI 練習、自建房間與好友約戰只記勝負，不影響 MMR",
+            "MMR 採 Elo 制（K=32）：勝利加分、敗場扣分，擊敗高分對手加得更多，平手依雙方差距微調",
+            "論道（正式辯論）的勝負由天機判官裁決決定；投降或逾時離場直接判負",
+            "每場只結算一次，由伺服器原子化寫入；玩家無法自行修改 MMR 或戰績",
+            "論道境界與修嘴境界完全獨立計算，新玩家起始 MMR 為 1000",
           ].map((rule) => (
             <li key={rule} className="flex gap-2">
               <span className="text-yellow-400">▸</span>

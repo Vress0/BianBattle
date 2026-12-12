@@ -116,6 +116,16 @@ export interface HistoryMatchRow {
   resultKey: UserMatchResultKey;
   isBookmarked: boolean;
   noteContent: string | null;
+  /** Opponent is the AI practice seat. */
+  opponentIsAi?: boolean;
+  /** 天機判官 summary, when a verdict exists. */
+  judgement?: {
+    status: string;
+    winner_side: string | null;
+    pro_score: number | null;
+    con_score: number | null;
+    is_mock: boolean;
+  } | null;
 }
 
 export interface DbMatchBookmark {

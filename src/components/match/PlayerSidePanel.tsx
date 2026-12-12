@@ -15,7 +15,10 @@ import type { PublicAdminBadge } from "@/lib/admin-public";
 // the character art and the centre stays for the debate itself.
 
 export interface SidePanelPlayer {
-  userId: string;
+  /** null for an AI seat */
+  userId: string | null;
+  isAi?: boolean;
+  aiProvider?: string | null;
   nickname: string | null;
   avatarUrl: string | null;
   wins: number;
@@ -167,7 +170,7 @@ export default function PlayerSidePanel({
 
   return (
     <aside
-      className={`hidden min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border bg-gradient-to-b from-[#0b1322] to-[#060a14] p-3 transition-shadow duration-500 lg:flex lg:min-h-0 xl:gap-3 ${border} ${litGlow} ${className ?? "lg:h-full"} ${
+      className={`scrollbar-none hidden min-w-0 flex-col gap-3 overflow-y-auto rounded-2xl border bg-gradient-to-b [&>*]:shrink-0 from-[#0b1322] to-[#060a14] p-3 transition-shadow duration-500 lg:flex lg:min-h-0 xl:gap-3 ${border} ${litGlow} ${className ?? "lg:h-full"} ${
         urgent && lit ? "shadow-[0_0_26px_-8px_rgba(225,29,72,0.55)]" : ""
       }`}
     >
@@ -193,15 +196,26 @@ export default function PlayerSidePanel({
             <div className="mt-3 text-center">
               <p className="flex flex-wrap items-center justify-center gap-1.5">
                 <span className="serif-display truncate text-xl font-bold text-amber-50">
-                  {player.nickname ?? player.userId.slice(0, 8)}
+                  {player.nickname ?? player.userId?.slice(0, 8) ?? "—"}
                 </span>
+                {player.isAi && (
+                  <span
+                    className={`rounded px-1.5 py-px text-[10px] font-bold ${
+                      player.aiProvider === "mock"
+                        ? "border border-rose-300/50 bg-rose-500/15 text-rose-100"
+                        : "border border-cyan-300/40 bg-cyan-500/10 text-cyan-100"
+                    }`}
+                  >
+                    {player.aiProvider === "mock" ? "MOCK" : "AI"}
+                  </span>
+                )}
                 {status && status !== "offline" && (
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" title="在線" />
                 )}
                 <AdminBadge role={adminBadge?.role} title={adminBadge?.title} size="xs" />
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                {realmTitle}・{sectName}
+                {player.isAi ? "AI 辯手・練習對手" : realmTitle}・{sectName}
                 {isCurrentUser && <span className={`ml-1.5 ${accentText}`}>（你）</span>}
               </p>
             </div>
@@ -241,12 +255,16 @@ export default function PlayerSidePanel({
               <Bar label="身法" pct={agility} cls={barC} />
               <Bar label="思維縝密" pct={precision} cls={barA} />
             </div>
-            <button
-              onClick={() => onViewProfile(player.userId, side)}
-              className="mt-3 w-full rounded-lg border border-amber-100/15 px-2 py-1.5 text-[11px] text-slate-400 transition-colors hover:border-amber-100/30 hover:text-amber-100"
-            >
-              查看名帖
-            </button>
+            {player.userId ? (
+              <button
+                onClick={() => onViewProfile(player.userId as string, side)}
+                className="mt-3 w-full rounded-lg border border-amber-100/15 px-2 py-1.5 text-[11px] text-slate-400 transition-colors hover:border-amber-100/30 hover:text-amber-100"
+              >
+                查看名帖
+              </button>
+            ) : (
+              <p className="mt-3 text-center text-[11px] text-slate-500">AI 練習對手・不計入戰績</p>
+            )}
           </div>
         </>
       ) : (
