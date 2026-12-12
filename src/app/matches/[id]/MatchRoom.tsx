@@ -123,6 +123,8 @@ function endedBannerText(
   if (status !== "finished" && status !== "cancelled") return null;
   // Banter practice that ran all its rounds shares the DB reason with debate.
   if (mode === "banter" && endedReason === "debate_finished") return "嘴砲已收尾，等待天機判官修嘴裁決（練習不計戰績）。";
+  // 人機嘴砲 closed for inactivity (human timeouts always carry a winner).
+  if (mode === "banter" && endedReason === "timeout" && !winnerSide) return "這場人機嘴砲閒置超過 30 分鐘，已自動結束（練習不計戰績）。";
   const winner = winnerSide === "pro" ? "正方" : winnerSide === "con" ? "反方" : null;
   const loser = winnerSide === "pro" ? "反方" : winnerSide === "con" ? "正方" : null;
   switch (endedReason) {
@@ -1600,6 +1602,7 @@ export default function MatchRoom({
                         : banterAi.aiLines + 1 >= banterAi.rounds
                           ? "最後一回合：你接完這句，劍靈就收尾"
                           : "換你接招"}
+                      <span className="text-slate-600">（閒置 30 分鐘自動結束）</span>
                     </span>
                   ) : isEnded ? (
                     <span className="text-slate-500">嘴砲已收尾</span>

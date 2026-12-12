@@ -7,6 +7,7 @@ import { isApiMessageType } from "@/lib/message-types";
 import { assertUserCanInteract } from "@/lib/moderation";
 import { canSpeakInPhase, resolveMatchPhases, turnSideAfterMessage } from "@/lib/debate-formats";
 import { insertMatchMessage, isMessageId } from "@/lib/message-replies";
+import { closeIdleAiBanter } from "@/lib/ai/banter/banter-idle";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,10 @@ export async function POST(
   }
   if (match.status !== "active" || match.ended_at) {
     return NextResponse.json({ error: "比賽尚未開始或已結束" }, { status: 409 });
+  }
+  // 人機嘴砲 idle for 30 min is over: close it rather than reopen it.
+  if (match.mode === "banter" && match.has_ai === true && (await closeIdleAiBanter(admin, matchId))) {
+    return NextResponse.json({ error: "這場人機嘴砲閒置超過 30 分鐘，已自動結束。請重新開一場。" }, { status: 409 });
   }
 
   let messagePhase: string | null = null;

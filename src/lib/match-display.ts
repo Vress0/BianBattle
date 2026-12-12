@@ -55,6 +55,16 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status;
 }
 
+/** 人機嘴砲 closed for inactivity: timeout without a winner (human timeouts always have one). */
+export function endedReasonLabelFor(
+  reason: string | null,
+  mode: string | null | undefined,
+  winnerSide: string | null | undefined
+): string {
+  if (reason === "timeout" && mode === "banter" && !winnerSide) return "閒置自動結束";
+  return endedReasonLabel(reason, mode);
+}
+
 export function endedReasonLabel(reason: string | null, mode?: string | null): string {
   if (!reason) return "未知原因";
   // 人機嘴砲 that ran all its rounds shares the DB reason with debate.

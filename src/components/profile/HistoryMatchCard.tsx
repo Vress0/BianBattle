@@ -7,7 +7,7 @@ import MatchNoteEditor from "@/components/profile/MatchNoteEditor";
 import type { HistoryMatchRow } from "@/types";
 import {
   modeLabel,
-  endedReasonLabel,
+  endedReasonLabelFor,
   getSideLabel,
   winnerSideLabel,
   formatDateTime,
@@ -133,7 +133,7 @@ export default function HistoryMatchCard({
         {match.ended_reason && (
           <>
             <span>·</span>
-            <span>{endedReasonLabel(match.ended_reason, match.mode)}</span>
+            <span>{endedReasonLabelFor(match.ended_reason, match.mode, match.winner_side)}</span>
           </>
         )}
         {duration && (

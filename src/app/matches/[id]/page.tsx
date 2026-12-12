@@ -13,6 +13,7 @@ import { getAdminBadgesByUserIds } from "@/lib/admin-public";
 import { AI_OPPONENT_LABEL, aiMessageProvider, aiOpponentLabelFor, isAiMessageRow, isAiPlayerRow } from "@/lib/ai-seat";
 import { answeredFromAiMeta, banterAwaitsAi, banterRoundsFromAiProfile, tallyBanter } from "@/lib/ai/banter/banter-rules";
 import { replyToIdOf } from "@/lib/message-replies";
+import { closeIdleAiBanter } from "@/lib/ai/banter/banter-idle";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -67,13 +68,20 @@ export default async function MatchPage({ params }: PageProps) {
 
   const user = await getCurrentUserSafe(supabase);
 
-  const { data: match } = await supabase
-    .from("matches")
-    .select("*") // includes phase_config / has_ai once migrated
-    .eq("id", id)
-    .single();
+  const loadMatch = () =>
+    supabase
+      .from("matches")
+      .select("*") // includes phase_config / has_ai once migrated
+      .eq("id", id)
+      .single();
+  let { data: match } = await loadMatch();
 
   if (!match) notFound();
+
+  // 人機嘴砲 left idle (no line for 30 min) is closed on the next visit.
+  if (match.mode === "banter" && match.status === "active" && (await closeIdleAiBanter(admin, id))) {
+    match = (await loadMatch()).data ?? match;
+  }
 
   const { data: rawPlayers } = await supabase
     .from("match_players")

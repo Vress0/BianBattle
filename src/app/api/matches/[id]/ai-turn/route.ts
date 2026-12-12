@@ -9,6 +9,7 @@ import { executeAiTurn } from "@/lib/ai/opponent/ai-turn-service";
 import { createAiTurnDeps } from "@/lib/ai/opponent/ai-turn-supabase";
 import { executeBanterTurn } from "@/lib/ai/banter/banter-turn-service";
 import { createBanterTurnDeps } from "@/lib/ai/banter/banter-turn-supabase";
+import { closeIdleAiBanter } from "@/lib/ai/banter/banter-idle";
 
 export const dynamic = "force-dynamic";
 // 2 attempts × 30 s + backoff; below AI_TURN_STALE_MS (75 s).
@@ -43,6 +44,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     admin.from("matches").select("mode").eq("id", matchId).maybeSingle(),
   ]);
   if (!me) return NextResponse.json({ error: "只有本場玩家可以觸發 AI 對手" }, { status: 403 });
+
+  // An idle 人機嘴砲 is closed instead of answered.
+  if (match?.mode === "banter" && (await closeIdleAiBanter(admin, matchId))) {
+    return NextResponse.json({ ok: true, result: { state: "finished" } });
+  }
 
   const provider = resolveOpponentProvider();
   if (!provider.ok) {

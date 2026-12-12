@@ -18,7 +18,7 @@ import {
 import type { UserStatusRow } from "@/lib/status-display";
 import {
   modeLabel,
-  endedReasonLabel,
+  endedReasonLabelFor,
   formatDateTime,
   getUserMatchResult,
   getResultSymbol,
@@ -50,6 +50,7 @@ interface RecentMatchRow {
   mode: string;
   status: string;
   ended_reason: string | null;
+  winner_side: string | null;
   is_rated: boolean;
   resultKey: UserMatchResultKey;
   opponentName: string;
@@ -202,6 +203,7 @@ export default async function ProfilePage() {
           mode: m.mode as string,
           status: m.status as string,
           ended_reason: (m.ended_reason as string | null) ?? null,
+          winner_side: (m.winner_side as string | null) ?? null,
           is_rated: m.is_rated as boolean,
           resultKey,
           opponentName,
@@ -327,7 +329,7 @@ export default async function ProfilePage() {
                     </div>
                     <p className="text-xs text-slate-500">
                       vs {match.opponentName} · {modeLabel(match.mode)} ·{" "}
-                      {endedReasonLabel(match.ended_reason, match.mode)} ·{" "}
+                      {endedReasonLabelFor(match.ended_reason, match.mode, match.winner_side)} ·{" "}
                       {match.is_rated ? "計入戰績" : "不計入戰績"} ·{" "}
                       {formatDateTime(match.when)}
                     </p>

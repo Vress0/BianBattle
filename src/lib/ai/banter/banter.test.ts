@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   BANTER_COMPLETE_REASON,
+  BANTER_IDLE_LIMIT_MS,
   banterAwaitsAi,
+  banterIdleExpired,
   banterReplyTarget,
   banterRoundsFromAiProfile,
   decideBanterTurn,
@@ -13,7 +15,7 @@ import { containsBlockedTerm, validateBanterOutput } from "@/lib/ai/banter/bante
 import { runBanter } from "@/lib/ai/banter/banter-runner";
 import { executeBanterTurn, type BanterTurnDeps } from "@/lib/ai/banter/banter-turn-service";
 import { resolveOpponentProvider } from "@/lib/ai/judge-provider";
-import { endedReasonLabel } from "@/lib/match-display";
+import { endedReasonLabel, endedReasonLabelFor } from "@/lib/match-display";
 import { JudgeError } from "@/lib/ai/judge-errors";
 import type { GeminiGenerate } from "@/lib/ai/gemini-client";
 import type { AiTurnRow, AiTurnStatus, AiTurnStore } from "@/lib/ai/opponent/ai-turn-service";
@@ -460,5 +462,24 @@ describe("banter replies (回覆)", () => {
     // A link to a line that is not in the record is ignored.
     expect(ctx({ lines: [{ id: "x", side: "pro", content: "嗯", reply_to_id: "gone" }] }).recent[0].reply_to).toBeUndefined();
     expect(buildBanterSystemPrompt(c)).toContain("reply_to");
+  });
+});
+
+// ─── 閒置自動結束 ────────────────────────────────────────────────────────────
+
+describe("banter idle close", () => {
+  const now = new Date(T0);
+  it("expires 30 minutes after the last line, or after the start if nobody spoke", () => {
+    expect(BANTER_IDLE_LIMIT_MS).toBe(30 * 60 * 1000);
+    expect(banterIdleExpired({ startedAt: iso(T0 - 3_600_000), lastMessageAt: iso(T0 - 29 * 60_000) }, now)).toBe(false);
+    expect(banterIdleExpired({ startedAt: iso(T0 - 3_600_000), lastMessageAt: iso(T0 - 30 * 60_000) }, now)).toBe(true);
+    expect(banterIdleExpired({ startedAt: iso(T0 - 31 * 60_000), lastMessageAt: null }, now)).toBe(true);
+    expect(banterIdleExpired({ startedAt: null, lastMessageAt: null }, now)).toBe(false);
+  });
+
+  it("labels an idle close apart from a human timeout forfeit", () => {
+    expect(endedReasonLabelFor("timeout", "banter", null)).toBe("閒置自動結束");
+    expect(endedReasonLabelFor("timeout", "banter", "pro")).toBe(endedReasonLabel("timeout", "banter"));
+    expect(endedReasonLabelFor("timeout", "debate", null)).toBe(endedReasonLabel("timeout", "debate"));
   });
 });

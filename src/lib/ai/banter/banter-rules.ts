@@ -32,6 +32,26 @@ export const BANTER_COMPLETE_REASON = "debate_finished";
  */
 export const BANTER_SETTLE_MS = 1_500;
 
+/**
+ * 人機嘴砲 closes itself after this long with no new line from either side
+ * (no timer otherwise, so an abandoned practice would stay "active" forever).
+ */
+export const BANTER_IDLE_LIMIT_MS = 30 * 60 * 1000;
+/** DB-allowed ended_reason for an idle close (winner_side stays null). */
+export const BANTER_IDLE_REASON = "timeout";
+
+/** Idle since the last line (or since the start, if nobody spoke yet)? */
+export function banterIdleExpired(
+  activity: { startedAt: string | null; lastMessageAt: string | null },
+  now: Date,
+  limitMs = BANTER_IDLE_LIMIT_MS
+): boolean {
+  const last = activity.lastMessageAt ?? activity.startedAt;
+  if (!last) return false;
+  const t = new Date(last).getTime();
+  return Number.isFinite(t) && now.getTime() - t >= limitMs;
+}
+
 export function isBanterRounds(v: unknown): v is BanterRounds {
   return typeof v === "number" && (BANTER_ROUND_OPTIONS as readonly number[]).includes(v);
 }

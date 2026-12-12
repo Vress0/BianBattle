@@ -5,7 +5,7 @@ import {
   modeLabel,
   modeHref,
   winnerSideLabel,
-  endedReasonLabel,
+  endedReasonLabelFor,
   formatDuration,
   formatDateTime,
 } from "@/lib/match-display";
@@ -210,7 +210,7 @@ export default async function MatchResultPage({ params }: PageProps) {
   const winnerText = match.winner_side
     ? winnerSideLabel(match.winner_side as string)
     : "本場不計戰績";
-  const reasonText = endedReasonLabel((match.ended_reason as string | null) ?? null, match.mode as string);
+  const reasonText = endedReasonLabelFor((match.ended_reason as string | null) ?? null, match.mode as string, (match.winner_side as string | null) ?? null);
   const duration = formatDuration(
     (match.started_at as string | null) ?? null,
     (match.ended_at as string | null) ?? null
