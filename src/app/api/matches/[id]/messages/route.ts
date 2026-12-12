@@ -6,12 +6,13 @@ import { advanceDebatePhaseIfExpired } from "@/lib/debate-engine";
 import { isApiMessageType } from "@/lib/message-types";
 import { assertUserCanInteract } from "@/lib/moderation";
 import { canSpeakInPhase, resolveMatchPhases, turnSideAfterMessage } from "@/lib/debate-formats";
+import { insertMatchMessage, isMessageId } from "@/lib/message-replies";
 
 export const dynamic = "force-dynamic";
 
 const MAX_CONTENT_LENGTH = 2000;
 
-// POST /api/matches/[id]/messages  { content, messageType? }
+// POST /api/matches/[id]/messages  { content, messageType?, replyToId? }
 // Server-side turn enforcement: in debate mode only the current_turn_side may
 // post, only in a speaking phase, and only before phase_deadline_at. In
 // cross-examination the floor passes to the other side after each message.
@@ -35,9 +36,16 @@ export async function POST(
 
   let content: string;
   let messageType: string | null = null;
+  let replyToId: string | null = null;
   try {
-    const body = (await request.json()) as { content?: unknown; messageType?: unknown };
+    const body = (await request.json()) as { content?: unknown; messageType?: unknown; replyToId?: unknown };
     content = typeof body.content === "string" ? body.content.trim() : "";
+    if (body.replyToId !== undefined && body.replyToId !== null) {
+      if (!isMessageId(body.replyToId)) {
+        return NextResponse.json({ error: "要回覆的訊息不正確" }, { status: 400 });
+      }
+      replyToId = body.replyToId;
+    }
     if (body.messageType !== undefined && body.messageType !== null) {
       if (!isApiMessageType(body.messageType)) {
         return NextResponse.json({ error: "出招類型不正確" }, { status: 400 });
@@ -106,6 +114,23 @@ export async function POST(
   }
   // banter: free-for-all — any active participant may post at any time.
 
+  // 回覆 is a banter feature (both sides fire at once); the quoted line must
+  // belong to this match.
+  if (replyToId) {
+    if (match.mode !== "banter") {
+      return NextResponse.json({ error: "只有嘴砲模式可以回覆指定訊息" }, { status: 400 });
+    }
+    const { data: target } = await admin
+      .from("match_messages")
+      .select("id")
+      .eq("id", replyToId)
+      .eq("match_id", matchId)
+      .maybeSingle();
+    if (!target) {
+      return NextResponse.json({ error: "要回覆的訊息不存在" }, { status: 400 });
+    }
+  }
+
   const nowIso = new Date().toISOString();
 
   // Cross-examination: claim the floor BEFORE inserting. The conditional
@@ -135,15 +160,19 @@ export async function POST(
     floorClaimed = true;
   }
 
-  const { error: insertError } = await admin.from("match_messages").insert({
-    match_id: matchId,
-    user_id: user.id,
-    side: player.side,
-    content,
-    round: messageRound,
-    phase: messagePhase,
-    message_type: messageType,
-  });
+  const { error: insertError } = await insertMatchMessage(
+    admin,
+    {
+      match_id: matchId,
+      user_id: user.id,
+      side: player.side,
+      content,
+      round: messageRound,
+      phase: messagePhase,
+      message_type: messageType,
+    },
+    replyToId
+  );
 
   if (insertError) {
     if (floorClaimed) {

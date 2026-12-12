@@ -1,10 +1,12 @@
 // Supabase adapters for the 人機嘴砲 turn service. SERVER-ONLY (service role).
 // Requires migration 20261110000300_ai_participants.sql (AI seat + AI
-// message columns); no new schema.
+// message columns). 20261212000100_message_replies.sql adds the 回覆 link;
+// without it lines post unlinked.
 
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAiMessageRow, isAiPlayerRow } from "@/lib/ai-seat";
+import { insertMatchMessage, replyToIdOf } from "@/lib/message-replies";
 import { settleMatch } from "@/lib/match-settlement";
 import { difficultyFromAiProfile } from "@/lib/ai/opponent/difficulty";
 import { createSupabaseAiTurnStore } from "@/lib/ai/opponent/ai-turn-supabase";
@@ -14,6 +16,7 @@ import { runBanter } from "@/lib/ai/banter/banter-runner";
 import {
   BANTER_COMPLETE_REASON,
   answeredFromAiMeta,
+  banterReplyTarget,
   banterRoundsFromAiProfile,
   tallyBanter,
   type BanterTurnState,
@@ -46,18 +49,6 @@ async function loadSnapshot(admin: SupabaseClient, matchId: string): Promise<Sna
   if (!match || rowsErr) return null;
   const ai = (players ?? []).find((p) => isAiPlayerRow(p));
   if (!ai || (ai.side !== "pro" && ai.side !== "con")) return null;
-  const human = (players ?? []).find((p) => !isAiPlayerRow(p) && p.user_id);
-
-  let humanTypingAt: string | null = null;
-  if (human?.user_id) {
-    const { data: typing } = await admin
-      .from("match_typing_status")
-      .select("is_typing, last_typed_at")
-      .eq("match_id", matchId)
-      .eq("user_id", human.user_id)
-      .maybeSingle();
-    if (typing?.is_typing && typeof typing.last_typed_at === "string") humanTypingAt = typing.last_typed_at;
-  }
 
   const list = (rows ?? []) as Row[];
   const tally = tallyBanter(
@@ -81,7 +72,6 @@ async function loadSnapshot(admin: SupabaseClient, matchId: string): Promise<Sna
       aiSide: ai.side,
       difficulty: difficultyFromAiProfile(ai.ai_profile),
       rounds: banterRoundsFromAiProfile(ai.ai_profile),
-      humanTypingAt,
       ...tally,
     },
   };
@@ -94,6 +84,9 @@ export function createBanterTurnDeps(
 ): BanterTurnDeps {
   // The context is built from the same snapshot the decision was made on.
   let last: Snapshot | null = null;
+  // The player line this AI line answers, fixed when the context is built —
+  // lines the player sends during generation are answered by the next line.
+  let replyTarget: string | null = null;
 
   return {
     store: createSupabaseAiTurnStore(admin),
@@ -107,6 +100,14 @@ export function createBanterTurnDeps(
     async buildContext(state, line) {
       const snap = last ?? (await loadSnapshot(admin, matchId));
       if (!snap) throw new Error("banter snapshot unavailable");
+      replyTarget = line.opening
+        ? null
+        : banterReplyTarget(
+            snap.rows.map((r) => ({
+              id: r.id as string,
+              fromAi: isAiMessageRow(r as { author_type?: unknown; user_id?: unknown }),
+            }))
+          );
       return buildBanterContext({
         topic: (snap.match.topic as string | null) ?? (snap.match.title as string) ?? "",
         pro_position: (snap.match.pro_position as string | null) ?? null,
@@ -117,14 +118,19 @@ export function createBanterTurnDeps(
         rounds: state.rounds,
         opening: line.opening,
         final: line.final,
-        lines: snap.rows.map((r) => ({ side: r.side as string, content: (r.content as string) ?? "" })),
+        lines: snap.rows.map((r) => ({
+          side: r.side as string,
+          content: (r.content as string) ?? "",
+          id: r.id as string,
+          reply_to_id: replyToIdOf(r),
+        })),
       });
     },
 
     generate: (ctx) => runBanter(ctx, provider),
 
     async postMessage(state, line, out) {
-      const { error } = await admin.from("match_messages").insert({
+      const row = {
         match_id: matchId,
         user_id: null,
         side: state.aiSide,
@@ -144,7 +150,8 @@ export function createBanterTurnDeps(
           banter_round: line.round,
           answered_human: line.answeredHuman,
         },
-      });
+      };
+      const { error } = await insertMatchMessage(admin, row, replyTarget);
       if (error) {
         if (error.code === "23505") return "duplicate";
         throw new Error("ai banter insert failed");

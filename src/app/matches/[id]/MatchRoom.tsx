@@ -10,7 +10,7 @@ import TypingIndicator from "@/components/match/TypingIndicator";
 import SpeechInputButton from "@/components/match/SpeechInputButton";
 import PlayerInfoModal from "@/components/match/PlayerInfoModal";
 import PlayerSidePanel from "@/components/match/PlayerSidePanel";
-import BattleConversationPanel from "@/components/match/BattleConversationPanel";
+import BattleConversationPanel, { type ConversationMessage } from "@/components/match/BattleConversationPanel";
 import DuelActionSeals, { DUEL_ACTION_PLACEHOLDERS, type DuelActionKey } from "@/components/match/DuelActionSeals";
 import AiJudgementPanel from "@/components/match/AiJudgementPanel";
 import MatchLifecycleModal from "@/components/match/MatchLifecycleModal";
@@ -22,6 +22,7 @@ import type { UserMatchResultKey } from "@/lib/match-display";
 import DebateTimerPanel from "@/components/match/DebateTimerPanel";
 import { canYieldPhase, describeYieldAction, resolveMatchPhases } from "@/lib/debate-formats";
 import { ACTION_TO_MESSAGE_TYPE } from "@/lib/message-types";
+import { replySnippet } from "@/lib/message-replies";
 import type { PublicAdminBadge } from "@/lib/admin-public";
 import { useSpeechRecognitionInput } from "@/hooks/useSpeechRecognitionInput";
 import { usePhaseClock } from "@/hooks/usePhaseClock";
@@ -69,6 +70,8 @@ interface MatchRoomProps {
     avatarUrl: string | null;
     is_ai: boolean;
     ai_provider: string | null;
+    /** 回覆: the earlier line this one answers (banter). */
+    reply_to_id: string | null;
   })[];
   /** 人機嘴砲 progress (server-computed); null for every other match. */
   banterAi?: { rounds: number; aiLines: number; awaitingAi: boolean } | null;
@@ -264,6 +267,8 @@ export default function MatchRoom({
 
   // Message input
   const [content, setContent] = useState("");
+  // 回覆 (banter): the line picked in the log; sent as replyToId.
+  const [replyTarget, setReplyTarget] = useState<{ id: string; name: string; snippet: string } | null>(null);
   // 行動印章 — local visual categorisation; only swaps the placeholder
   const [selectedAction, setSelectedAction] = useState<DuelActionKey>("argument");
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -426,6 +431,11 @@ export default function MatchRoom({
   const phaseExpired = isDebate && debateSecondsLeft !== null && debateSecondsLeft <= 0;
   // The one gate for input / voice / typing-status. Banter stays free-for-all.
   const canSpeakNow = isActive && isParticipant && (!isDebate || (isMyTurn && !phaseExpired));
+  // 回覆 is a banter feature: both sides fire at once (邊發邊回), so a line
+  // can name the line it answers. Dropped if that line is no longer shown.
+  const canReply = match.mode === "banter" && canSpeakNow;
+  const activeReply =
+    canReply && replyTarget && messages.some((m) => m.id === replyTarget.id) ? replyTarget : null;
   const isAiTurn =
     isActive && isDebate && !isPrepPhase && aiSide !== null && match.current_turn_side === aiSide && !phaseExpired;
   // 人機嘴砲: free-form like human banter; the server says when 天機劍靈 owes
@@ -824,7 +834,11 @@ export default function MatchRoom({
         const res = await fetch(`/api/matches/${match.id}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: cleaned, messageType: ACTION_TO_MESSAGE_TYPE[selectedAction] }),
+          body: JSON.stringify({
+            content: cleaned,
+            messageType: ACTION_TO_MESSAGE_TYPE[selectedAction],
+            ...(activeReply ? { replyToId: activeReply.id } : {}),
+          }),
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || !data.ok) {
@@ -834,6 +848,7 @@ export default function MatchRoom({
           setContent("");
           contentRef.current = "";
           setInterimTranscript("");
+          setReplyTarget(null);
           sentSuccessfully = true;
           router.refresh();
         }
@@ -844,10 +859,25 @@ export default function MatchRoom({
       if (sentSuccessfully) focusComposerSoon(0);
       return sentSuccessfully;
     },
-    [actionLoading, canSpeakNow, currentUserId, focusComposerSoon, isParticipant, match.id, router, selectedAction, setTypingInDb]
+    [actionLoading, activeReply, canSpeakNow, currentUserId, focusComposerSoon, isParticipant, match.id, router, selectedAction, setTypingInDb]
   );
 
+  function handleReply(msg: ConversationMessage) {
+    const isOwnLine = !!currentUserId && msg.user_id === currentUserId;
+    setReplyTarget({
+      id: msg.id,
+      name: isOwnLine ? "你自己" : (msg.nickname ?? "對手"),
+      snippet: replySnippet(msg.content),
+    });
+    focusComposerSoon(0);
+  }
+
   function handleComposerKeyDown(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Escape" && activeReply) {
+      e.preventDefault();
+      setReplyTarget(null);
+      return;
+    }
     if (e.key !== "Enter" || e.shiftKey) return;
     // Enter that confirms an IME candidate (注音／拼音／日文) must never send.
     if (isComposingMessage || isImeEnter(e, compositionEndedAtRef.current)) return;
@@ -1681,6 +1711,8 @@ export default function MatchRoom({
             adminBadges={adminBadges}
             lastMsgId={lastMsg?.id ?? null}
             urgent={stageUrgent}
+            onReply={canReply ? handleReply : undefined}
+            replyingToId={activeReply?.id ?? null}
             emptyText={
               isActive
                 ? isPrepPhase
@@ -1761,6 +1793,24 @@ export default function MatchRoom({
                   <p className="mt-2 text-xs text-rose-300">{pushToTalkError}</p>
                 )}
               </div>
+              {activeReply && (
+                <div className="flex items-center gap-2 rounded-lg border border-amber-300/25 bg-amber-950/20 px-3 py-1.5 text-xs">
+                  <span className="shrink-0 text-amber-200">↩ 回覆 {activeReply.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-slate-400">「{activeReply.snippet}」</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyTarget(null);
+                      focusComposerSoon(0);
+                    }}
+                    className="shrink-0 rounded px-1.5 text-slate-400 transition hover:bg-white/10 hover:text-slate-100"
+                    aria-label="取消回覆"
+                    title="取消回覆（Esc）"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
               <div className="flex gap-2">
                 <textarea
                   ref={messageInputRef}

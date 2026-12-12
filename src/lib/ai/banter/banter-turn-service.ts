@@ -43,7 +43,6 @@ export interface BanterTurnDeps {
   now?: () => Date;
   staleMs?: number;
   settleMs?: number;
-  typingGraceMs?: number;
   log?: (msg: string, detail?: unknown) => void;
 }
 
@@ -55,7 +54,7 @@ export async function executeBanterTurn(
 ): Promise<BanterTurnResult> {
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? (() => {});
-  const decideOpts = { settleMs: deps.settleMs, typingGraceMs: deps.typingGraceMs };
+  const decideOpts = { settleMs: deps.settleMs };
 
   const state = await deps.loadState();
   if (!state) return { state: "idle", reason: "no_ai_seat" };

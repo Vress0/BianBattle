@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BANTER_COMPLETE_REASON,
   banterAwaitsAi,
+  banterReplyTarget,
   banterRoundsFromAiProfile,
   decideBanterTurn,
   tallyBanter,
@@ -34,7 +35,6 @@ function state(over: Partial<BanterTurnState> = {}): BanterTurnState {
     humanLines: 1,
     answeredHumanLines: 0,
     lastHumanAt: iso(T0 - 5_000),
-    humanTypingAt: null,
     ...over,
   };
 }
@@ -95,11 +95,10 @@ describe("decideBanterTurn", () => {
     expect(decideBanterTurn(state({ aiLines: 3, humanLines: 4, answeredHumanLines: 3 }), now)).toMatchObject({ turnKey: "b3", round: 4 });
   });
 
-  it("waits while the player is mid-burst or still typing", () => {
+  it("邊發邊回: only a short settle after a sent line, never a wait for typing", () => {
     expect(decideBanterTurn(state({ lastHumanAt: iso(T0 - 500) }), now)).toEqual({ action: "idle", reason: "settling" });
-    expect(decideBanterTurn(state({ humanTypingAt: iso(T0 - 1_000) }), now)).toEqual({ action: "idle", reason: "human_typing" });
-    // A stale typing flag (tab closed mid-word) does not block forever.
-    expect(decideBanterTurn(state({ humanTypingAt: iso(T0 - 60_000) }), now).action).toBe("speak");
+    // 1.5 s after the line it answers, whether or not the player is typing again.
+    expect(decideBanterTurn(state({ lastHumanAt: iso(T0 - 1_500) }), now).action).toBe("speak");
   });
 
   it("opens immediately as 正方 and marks the last round as final", () => {
@@ -427,5 +426,39 @@ describe("executeBanterTurn", () => {
     const { deps } = harness({ lastHumanAt: iso(T0 - 200) });
     expect(await executeBanterTurn(deps)).toEqual({ state: "idle", reason: "settling" });
     expect(deps.generate).not.toHaveBeenCalled();
+  });
+});
+
+// ─── 回覆 ─────────────────────────────────────────────────────────────────────
+
+describe("banter replies (回覆)", () => {
+  it("the AI links its comeback to the newest unanswered player line", () => {
+    expect(
+      banterReplyTarget([
+        { id: "a", fromAi: false },
+        { id: "b", fromAi: true },
+        { id: "c", fromAi: false },
+        { id: "d", fromAi: false },
+      ])
+    ).toBe("d");
+    // Nothing unanswered (its own line is last) or an empty room: no link.
+    expect(banterReplyTarget([{ id: "a", fromAi: false }, { id: "b", fromAi: true }])).toBeNull();
+    expect(banterReplyTarget([])).toBeNull();
+  });
+
+  it("tells the AI which line the player was replying to", () => {
+    const c = ctx({
+      lines: [
+        { id: "m1", side: "con", content: "披薩邊只是餅乾的親戚" },
+        { id: "m2", side: "pro", content: "先吃一口再說" },
+        { id: "m3", side: "pro", content: "親戚也是一家人啊", reply_to_id: "m1" },
+      ],
+    });
+    expect(c.recent[2].reply_to).toEqual({ speaker: "你", content: "披薩邊只是餅乾的親戚" });
+    // Lines without a link carry no reply_to key at all.
+    expect(c.recent[1]).toEqual({ speaker: "對手", content: "先吃一口再說" });
+    // A link to a line that is not in the record is ignored.
+    expect(ctx({ lines: [{ id: "x", side: "pro", content: "嗯", reply_to_id: "gone" }] }).recent[0].reply_to).toBeUndefined();
+    expect(buildBanterSystemPrompt(c)).toContain("reply_to");
   });
 });

@@ -25,10 +25,12 @@ export const DEFAULT_BANTER_ROUNDS: BanterRounds = 8;
  */
 export const BANTER_COMPLETE_REASON = "debate_finished";
 
-/** Wait this long after the player's latest line, so a burst is answered once. */
+/**
+ * Wait this long after the player's latest line, so two lines sent back to
+ * back are answered together. 邊發邊回: the AI does NOT wait for the player
+ * to stop typing — both sides can fire at the same time.
+ */
 export const BANTER_SETTLE_MS = 1_500;
-/** A typing heartbeat younger than this means the player is still composing. */
-export const BANTER_TYPING_GRACE_MS = 4_000;
 
 export function isBanterRounds(v: unknown): v is BanterRounds {
   return typeof v === "number" && (BANTER_ROUND_OPTIONS as readonly number[]).includes(v);
@@ -148,19 +150,17 @@ export interface BanterTurnState extends BanterTally {
   aiSide: DebateSide;
   difficulty: AiDifficulty;
   rounds: number;
-  /** last_typed_at of the player while their typing flag is on, else null. */
-  humanTypingAt: string | null;
 }
 
 export type BanterDecision =
-  | { action: "idle"; reason: "not_active" | "not_banter" | "waiting_human" | "settling" | "human_typing" }
+  | { action: "idle"; reason: "not_active" | "not_banter" | "waiting_human" | "settling" }
   | { action: "finish" }
   | { action: "speak"; turnKey: string; round: number; opening: boolean; final: boolean };
 
 export function decideBanterTurn(
   state: BanterTurnState,
   now: Date,
-  opts: { settleMs?: number; typingGraceMs?: number } = {}
+  opts: { settleMs?: number } = {}
 ): BanterDecision {
   if (state.status !== "active") return { action: "idle", reason: "not_active" };
   if (state.mode !== "banter") return { action: "idle", reason: "not_banter" };
@@ -171,12 +171,7 @@ export function decideBanterTurn(
 
   if (state.humanLines > state.answeredHumanLines) {
     const settleMs = opts.settleMs ?? BANTER_SETTLE_MS;
-    const typingGraceMs = opts.typingGraceMs ?? BANTER_TYPING_GRACE_MS;
-    const t = now.getTime();
-    if (state.humanTypingAt && t - new Date(state.humanTypingAt).getTime() < typingGraceMs) {
-      return { action: "idle", reason: "human_typing" };
-    }
-    if (state.lastHumanAt && t - new Date(state.lastHumanAt).getTime() < settleMs) {
+    if (state.lastHumanAt && now.getTime() - new Date(state.lastHumanAt).getTime() < settleMs) {
       return { action: "idle", reason: "settling" };
     }
   }
@@ -189,4 +184,14 @@ export function decideBanterTurn(
     opening: state.aiLines === 0 && state.humanLines === 0,
     final: state.aiLines + 1 >= state.rounds,
   };
+}
+
+/**
+ * The player line 天機劍靈 is answering: the newest player line after its own
+ * last line (it answers the whole burst; the quote points at the latest).
+ * null for an opening line or when every player line is already answered.
+ */
+export function banterReplyTarget(lines: { id: string; fromAi: boolean }[]): string | null {
+  const last = lines[lines.length - 1];
+  return last && !last.fromAi ? last.id : null;
 }

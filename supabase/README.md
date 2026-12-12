@@ -20,6 +20,7 @@ project.
 | 6 | `migrations/20261210000300_ai_coach_usage.sql` | before or after deploy | `ai_usage_events` (rate limits) + `match_coach_messages` (天機教練 history). |
 | 7 | `migrations/20261210000200_security_hardening.sql` | **after** deploy (needs `POST /api/matches/[id]/join`) | Revokes browser writes on server-owned tables, column-level `profiles` UPDATE (nickname/bio/avatar only), restrictive own-row policy, recovery codes locked, nickname uniqueness (only if no duplicates). **Run `audit/rls_audit.sql` first and keep its output.** |
 | 8 | `migrations/20261210000400_allow_openai_provider.sql` | before switching to `AI_JUDGE_PROVIDER=openai` | Adds `'openai'` to `mj_provider_check` — **only does anything if the draft below was applied**; otherwise a no-op. |
+| 9 | `migrations/20261212000100_message_replies.sql` | before or after deploy (independent of #7) | `match_messages.reply_to_id` for 回覆 in banter. Without it, messages post without the reply link. |
 | – | `drafts/20261110_judge_job_hardening.sql` | optional | Claim token for judge jobs (only if a trigger rewrites `match_judgements.updated_at`, see ACCEPTANCE R1). |
 
 #7 is numbered 0200 but must run last: it is the only one that can break an

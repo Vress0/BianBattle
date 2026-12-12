@@ -12,6 +12,7 @@ import type { PublicModerationStatus } from "@/lib/moderation-display";
 import { getAdminBadgesByUserIds } from "@/lib/admin-public";
 import { AI_OPPONENT_LABEL, aiMessageProvider, aiOpponentLabelFor, isAiMessageRow, isAiPlayerRow } from "@/lib/ai-seat";
 import { answeredFromAiMeta, banterAwaitsAi, banterRoundsFromAiProfile, tallyBanter } from "@/lib/ai/banter/banter-rules";
+import { replyToIdOf } from "@/lib/message-replies";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -187,6 +188,7 @@ export default async function MatchPage({ params }: PageProps) {
       round: m.round as number,
       phase: (m.phase as string | null) ?? null,
       message_type: (m.message_type as string | null) ?? null,
+      reply_to_id: replyToIdOf(m),
       created_at: m.created_at as string,
       nickname: isAi ? AI_OPPONENT_LABEL : uid ? (profileMap[uid]?.nickname ?? null) : null,
       avatarUrl: uid ? (profileMap[uid]?.avatar_url ?? null) : null,
