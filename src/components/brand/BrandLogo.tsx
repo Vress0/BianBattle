@@ -51,16 +51,23 @@ interface BrandLogoProps {
   className?: string;
 }
 
+/** The 劍破陰陽 wordmark alone: Cinzel, "Bian" cream + "Battle" gold. */
+export function BrandWordmark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`${brandSerif.className} leading-none tracking-[0.02em] ${className}`}>
+      <span style={{ color: CREAM }}>Bian</span>
+      <span style={{ color: GOLD }}>Battle</span>
+    </span>
+  );
+}
+
 export default function BrandLogo({ size = "md", className = "" }: BrandLogoProps) {
   const mark = size === "sm" ? "h-7 w-7" : "h-9 w-9";
   const text = size === "sm" ? "text-base" : "text-[22px]";
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <BrandMark className={`${mark} shrink-0`} />
-      <span className={`${brandSerif.className} leading-none tracking-[0.02em] ${text}`}>
-        <span style={{ color: CREAM }}>Bian</span>
-        <span style={{ color: GOLD }}>Battle</span>
-      </span>
+      <BrandWordmark className={text} />
     </span>
   );
 }

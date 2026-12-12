@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import XianxiaHeroAnimation from "@/components/home/XianxiaHeroAnimation";
+import { BrandWordmark } from "@/components/brand/BrandLogo";
 
 const TRUST_CHIPS = ["⚖️ AI 裁判", "🎙️ 語音輸入", "⚡ 即時攻防", "🏆 境界排位"];
 
@@ -61,8 +62,8 @@ export default function HeroSection() {
             <span className="text-sm text-cyan-100/85">真人線上論道對戰平台</span>
           </div>
 
-          <h1 className="mt-5 bg-gradient-to-r from-cyan-100 via-white to-amber-200 bg-clip-text text-6xl font-bold tracking-tight text-transparent md:text-7xl lg:text-8xl">
-            BianBattle
+          <h1 className="mt-5 whitespace-nowrap text-5xl drop-shadow-[0_0_28px_rgba(232,196,104,0.25)] sm:text-6xl md:text-7xl">
+            <BrandWordmark />
           </h1>
 
           <p className="mt-4 text-xl font-semibold text-slate-100 md:text-2xl">
