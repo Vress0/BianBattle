@@ -20,7 +20,7 @@ export function useAiTurnPoller(opts: {
   onProgress: () => void;
   /** Poll interval; banter uses a shorter one so comebacks feel quick. */
   intervalMs?: number;
-}): { thinking: boolean; error: string | null; retry: () => void } {
+}): { thinking: boolean; error: string | null; retry: () => void; kick: () => void } {
   const { matchId, enabled, resetKey, onProgress, intervalMs = AI_TURN_POLL_MS } = opts;
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,5 +82,10 @@ export function useAiTurnPoller(opts: {
     void poke(true);
   }, [poke]);
 
-  return { thinking, error, retry };
+  /** Poke now (e.g. right after the player sends a banter line: 秒回). */
+  const kick = useCallback(() => {
+    void poke(false);
+  }, [poke]);
+
+  return { thinking, error, retry, kick };
 }

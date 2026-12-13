@@ -129,7 +129,7 @@ export interface OpenAiTransportOptions {
 export function createOpenAiGenerate(apiKey: string, options: OpenAiTransportOptions = {}): GeminiGenerate {
   const url = `${(options.baseUrl ?? OPENAI_DEFAULT_BASE_URL).replace(/\/+$/, "")}/chat/completions`;
   const fetchImpl = options.fetchImpl ?? fetch;
-  return async ({ model, systemInstruction, contents, signal, responseSchema, temperature, maxOutputTokens }) => {
+  return async ({ model, systemInstruction, contents, signal, responseSchema, temperature, maxOutputTokens, reasoningEffort }) => {
     const reasoning = isOpenAiReasoningModel(model);
     const body: Record<string, unknown> = {
       model,
@@ -142,7 +142,7 @@ export function createOpenAiGenerate(apiKey: string, options: OpenAiTransportOpt
         : maxOutputTokens ?? 8192,
     };
     if (reasoning) {
-      body.reasoning_effort = "low";
+      body.reasoning_effort = reasoningEffort ?? "low";
     } else {
       body.temperature = temperature ?? 0.2;
       body.top_p = 0.9;

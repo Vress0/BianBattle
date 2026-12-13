@@ -17,6 +17,11 @@ export interface GeminiGenerateRequest {
   responseSchema?: Schema;
   temperature?: number;
   maxOutputTokens?: number;
+  /**
+   * OpenAI reasoning models only (ignored elsewhere): how hard to think.
+   * Default "low"; banter uses "none" so comebacks arrive in ~2 s.
+   */
+  reasoningEffort?: "none" | "low" | "medium";
 }
 
 export interface GeminiUsage {

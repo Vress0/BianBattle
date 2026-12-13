@@ -16,12 +16,20 @@ import { runBanter } from "@/lib/ai/banter/banter-runner";
 import {
   BANTER_COMPLETE_REASON,
   answeredFromAiMeta,
+  banterLineKey,
   banterReplyTarget,
   banterRoundsFromAiProfile,
   tallyBanter,
   type BanterTurnState,
 } from "@/lib/ai/banter/banter-rules";
 import type { BanterTurnDeps } from "@/lib/ai/banter/banter-turn-service";
+
+/** Pause before a follow-up message of a multi-message turn (feels typed). */
+function typingPauseMs(content: string): number {
+  return Math.min(1_100, 350 + Array.from(content).length * 15);
+}
+
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Banter matches are short; this bounds one read. */
 const MAX_BANTER_ROWS = 1000;
@@ -58,6 +66,7 @@ async function loadSnapshot(admin: SupabaseClient, matchId: string): Promise<Sna
         fromAi,
         createdAt: r.created_at as string,
         answeredHuman: fromAi ? answeredFromAiMeta(r.ai_meta) : null,
+        turnKey: fromAi ? ((r.ai_turn_key as string | null) ?? null) : null,
       };
     })
   );
@@ -130,31 +139,44 @@ export function createBanterTurnDeps(
     generate: (ctx) => runBanter(ctx, provider),
 
     async postMessage(state, line, out) {
-      const row = {
-        match_id: matchId,
-        user_id: null,
-        side: state.aiSide,
-        content: out.content,
-        round: 1,
-        phase: null,
-        message_type: out.message_type,
-        author_type: "ai",
-        ai_turn_key: line.turnKey,
-        ai_meta: {
-          provider: out.provider,
-          model: out.model,
-          attempts: out.attempts,
-          latency_ms: out.latency_ms,
-          usage: out.usage,
-          prompt_version: BANTER_PROMPT_VERSION,
-          banter_round: line.round,
-          answered_human: line.answeredHuman,
-        },
-      };
-      const { error } = await insertMatchMessage(admin, row, replyTarget);
-      if (error) {
-        if (error.code === "23505") return "duplicate";
-        throw new Error("ai banter insert failed");
+      // One AI turn = 1–3 messages, posted in order with a short "typing"
+      // pause between them so they arrive like a real burst. Keys "bN",
+      // "bN#2", "bN#3" keep each message unique; only the first links to the
+      // player line being answered.
+      for (let i = 0; i < out.lines.length; i++) {
+        const msg = out.lines[i];
+        if (i > 0) await pause(typingPauseMs(msg.content));
+        const row = {
+          match_id: matchId,
+          user_id: null,
+          side: state.aiSide,
+          content: msg.content,
+          round: 1,
+          phase: null,
+          message_type: msg.message_type,
+          author_type: "ai",
+          ai_turn_key: banterLineKey(line.turnKey, i),
+          ai_meta: {
+            provider: out.provider,
+            model: out.model,
+            attempts: out.attempts,
+            latency_ms: out.latency_ms,
+            usage: i === 0 ? out.usage : null,
+            prompt_version: BANTER_PROMPT_VERSION,
+            banter_round: line.round,
+            answered_human: line.answeredHuman,
+            line_index: i + 1,
+            line_count: out.lines.length,
+          },
+        };
+        const { error } = await insertMatchMessage(admin, row, i === 0 ? replyTarget : null);
+        if (error) {
+          if (error.code === "23505") {
+            if (i === 0) return "duplicate"; // this turn was already posted
+            continue; // a follow-up landed on an earlier attempt
+          }
+          throw new Error("ai banter insert failed");
+        }
       }
       return "posted";
     },

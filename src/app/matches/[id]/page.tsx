@@ -214,7 +214,12 @@ export default async function MatchPage({ params }: PageProps) {
     const tally = tallyBanter(
       (rawMessages ?? []).map((m) => {
         const fromAi = isAiMessageRow(m);
-        return { fromAi, createdAt: m.created_at as string, answeredHuman: fromAi ? answeredFromAiMeta(m.ai_meta) : null };
+        return {
+          fromAi,
+          createdAt: m.created_at as string,
+          answeredHuman: fromAi ? answeredFromAiMeta(m.ai_meta) : null,
+          turnKey: fromAi ? ((m.ai_turn_key as string | null) ?? null) : null,
+        };
       })
     );
     banterAi = {

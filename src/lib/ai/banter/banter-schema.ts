@@ -7,7 +7,7 @@
 // words is how a comeback works, and discarding it would stall the match.
 
 import { DEFAULT_AI_DIFFICULTY, type AiDifficulty } from "@/lib/ai/opponent/difficulty";
-import { BANTER_STYLES } from "@/lib/ai/banter/banter-rules";
+import { BANTER_MAX_LINES_PER_TURN, BANTER_STYLES } from "@/lib/ai/banter/banter-rules";
 import { BANTER_MESSAGE_TYPES, type BanterMessageType } from "@/lib/ai/banter/banter-prompt";
 import { DUPLICATE_THRESHOLD, looksLikeFabricatedStatistic, similarity } from "@/lib/ai/opponent/opponent-schema";
 
@@ -93,4 +93,37 @@ export function validateBanterOutput(
   }
 
   return { ok: true, output: { content, message_type: o.message_type as BanterMessageType } };
+}
+
+export type BanterLinesValidation =
+  | { ok: true; lines: BanterOutput[]; dropped: string[] }
+  | { ok: false; error: string };
+
+/**
+ * One AI turn: {"lines": [{content, message_type}, ...]} with 1–3 messages.
+ * Each message is checked like a single line (and against the earlier ones
+ * of the same turn for repeats). Invalid messages are dropped — never posted
+ * — as long as at least one survives; extra messages beyond 3 are ignored.
+ * A bare {content, message_type} object is accepted as a one-line turn.
+ */
+export function validateBanterLines(
+  raw: unknown,
+  ownPrevious: string[],
+  difficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY,
+  opponentLines: string[] = []
+): BanterLinesValidation {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, error: "輸出不是物件" };
+  const o = raw as Record<string, unknown>;
+  const items: unknown[] = Array.isArray(o.lines) ? o.lines : typeof o.content === "string" ? [o] : [];
+  if (items.length === 0) return { ok: false, error: "lines 必須是 1–3 則訊息" };
+
+  const lines: BanterOutput[] = [];
+  const dropped: string[] = [];
+  for (const item of items.slice(0, BANTER_MAX_LINES_PER_TURN)) {
+    const v = validateBanterOutput(item, [...ownPrevious, ...lines.map((l) => l.content)], difficulty, opponentLines);
+    if (v.ok) lines.push(v.output);
+    else dropped.push(v.error);
+  }
+  if (lines.length === 0) return { ok: false, error: dropped[0] ?? "沒有可用的訊息" };
+  return { ok: true, lines, dropped };
 }

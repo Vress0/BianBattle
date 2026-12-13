@@ -449,12 +449,13 @@ export default function MatchRoom({
     thinking: aiThinking,
     error: aiTurnError,
     retry: retryAiTurn,
+    kick: kickAiTurn,
   } = useAiTurnPoller({
     matchId: match.id,
     enabled: (isAiTurn || banterAiPending) && isParticipant,
     resetKey: `${match.phase_index}:${messages.length}`,
     onProgress: refreshRoom,
-    intervalMs: isBanterAi ? 1_500 : undefined,
+    intervalMs: isBanterAi ? 1_000 : undefined,
   });
   const canYieldNow =
     isActive &&
@@ -852,6 +853,8 @@ export default function MatchRoom({
           setInterimTranscript("");
           setReplyTarget(null);
           sentSuccessfully = true;
+          // 人機嘴砲 秒回: start the comeback now instead of after the refresh.
+          if (isBanterAi) kickAiTurn();
           router.refresh();
         }
       } catch {
@@ -861,7 +864,7 @@ export default function MatchRoom({
       if (sentSuccessfully) focusComposerSoon(0);
       return sentSuccessfully;
     },
-    [actionLoading, activeReply, canSpeakNow, currentUserId, focusComposerSoon, isParticipant, match.id, router, selectedAction, setTypingInDb]
+    [actionLoading, activeReply, canSpeakNow, currentUserId, focusComposerSoon, isBanterAi, isParticipant, kickAiTurn, match.id, router, selectedAction, setTypingInDb]
   );
 
   function handleReply(msg: ConversationMessage) {

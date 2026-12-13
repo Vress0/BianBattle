@@ -17,9 +17,9 @@ import {
   type AiTurnResult,
   type AiTurnStore,
 } from "@/lib/ai/opponent/ai-turn-service";
-import type { OpponentOutcome } from "@/lib/ai/opponent/opponent-runner";
 import type { BanterContext } from "@/lib/ai/banter/banter-prompt";
-import { decideBanterTurn, type BanterTurnState } from "@/lib/ai/banter/banter-rules";
+import type { BanterOutcome } from "@/lib/ai/banter/banter-runner";
+import { BANTER_SETTLE_MS, decideBanterTurn, type BanterTurnState } from "@/lib/ai/banter/banter-rules";
 
 export interface BanterLine {
   turnKey: string;
@@ -34,15 +34,17 @@ export interface BanterTurnDeps {
   store: AiTurnStore;
   loadState: () => Promise<BanterTurnState | null>;
   buildContext: (state: BanterTurnState, line: BanterLine) => Promise<BanterContext>;
-  generate: (ctx: BanterContext) => Promise<OpponentOutcome>;
+  generate: (ctx: BanterContext) => Promise<BanterOutcome>;
   provider: { provider: string; model: string | null };
-  /** Insert the AI line; "duplicate" if this turn key was already posted. */
-  postMessage: (state: BanterTurnState, line: BanterLine, out: OpponentOutcome) => Promise<"posted" | "duplicate">;
+  /** Insert the AI turn's messages; "duplicate" if this turn key was already posted. */
+  postMessage: (state: BanterTurnState, line: BanterLine, out: BanterOutcome) => Promise<"posted" | "duplicate">;
   /** Close the match after the last round (conditional on it still being active). */
   finishMatch: (state: BanterTurnState) => Promise<void>;
   now?: () => Date;
   staleMs?: number;
   settleMs?: number;
+  /** Waits out the short settle inside the request (default: real timer). */
+  sleep?: (ms: number) => Promise<void>;
   log?: (msg: string, detail?: unknown) => void;
 }
 
@@ -56,10 +58,24 @@ export async function executeBanterTurn(
   const log = deps.log ?? (() => {});
   const decideOpts = { settleMs: deps.settleMs };
 
-  const state = await deps.loadState();
+  let state = await deps.loadState();
   if (!state) return { state: "idle", reason: "no_ai_seat" };
 
-  const decision = decideBanterTurn(state, now(), decideOpts);
+  let decision = decideBanterTurn(state, now(), decideOpts);
+  // 秒回: the room pokes right after the player sends, i.e. inside the short
+  // settle window. Wait it out here (once) instead of answering "settling"
+  // and making the client poll again.
+  if (decision.action === "idle" && decision.reason === "settling" && state.lastHumanAt) {
+    const settleMs = deps.settleMs ?? BANTER_SETTLE_MS;
+    const left = settleMs - (now().getTime() - new Date(state.lastHumanAt).getTime());
+    if (left > 0 && left <= settleMs) {
+      await (deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(left);
+      const again = await deps.loadState();
+      if (!again) return { state: "idle", reason: "no_ai_seat" };
+      state = again;
+      decision = decideBanterTurn(state, now(), decideOpts);
+    }
+  }
   if (decision.action === "idle") return { state: "idle", reason: decision.reason };
   if (decision.action === "finish") {
     await deps.finishMatch(state);
@@ -108,7 +124,7 @@ export async function executeBanterTurn(
     deps.store.updateIf(state.matchId, line.turnKey, token, { ...fields, updated_at: now().toISOString() });
 
   // ── Generate ──
-  let out: OpponentOutcome;
+  let out: BanterOutcome;
   try {
     const ctx = await deps.buildContext(state, line);
     out = await deps.generate(ctx);

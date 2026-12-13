@@ -2,9 +2,10 @@
 // client (create form, match room). Pure: no I/O.
 //
 // Banter stays free-for-all like human banter: the player may type at any
-// time. 天機劍靈 answers every "burst" of the player's lines with one short
-// comeback. A round is one AI line; after the last round the AI delivers a
-// closing line and the match ends (practice: no winner, no stats).
+// time. 天機劍靈 answers every "burst" of the player's lines with a quick
+// comeback of 1–3 short messages (one AI "turn"). A round is one AI turn;
+// after the last round the AI delivers a closing line and the match ends
+// (practice: no winner, no stats).
 
 import type { DebateSide } from "@/lib/debate-formats";
 import {
@@ -28,9 +29,22 @@ export const BANTER_COMPLETE_REASON = "debate_finished";
 /**
  * Wait this long after the player's latest line, so two lines sent back to
  * back are answered together. 邊發邊回: the AI does NOT wait for the player
- * to stop typing — both sides can fire at the same time.
+ * to stop typing — both sides can fire at the same time. Kept short so the
+ * comeback feels instant (秒回); the server waits it out in the same request.
  */
-export const BANTER_SETTLE_MS = 1_500;
+export const BANTER_SETTLE_MS = 500;
+/** Most messages one AI turn may post (情況需要時連發). */
+export const BANTER_MAX_LINES_PER_TURN = 3;
+
+/** ai_turn_key of message i (0-based) of an AI turn: "b3", "b3#2", "b3#3". */
+export function banterLineKey(turnKey: string, index: number): string {
+  return index === 0 ? turnKey : `${turnKey}#${index + 1}`;
+}
+
+/** Follow-up message of a multi-message AI turn (not the start of a turn). */
+export function isBanterContinuationKey(key: unknown): boolean {
+  return typeof key === "string" && key.includes("#");
+}
 
 /**
  * 人機嘴砲 closes itself after this long with no new line from either side
@@ -78,29 +92,29 @@ export interface BanterStyle {
 export const BANTER_STYLES: Record<AiDifficulty, BanterStyle> = {
   beginner: {
     label: "初學者",
-    summary: "溫和吐槽、梗比較直白，偶爾會露出破綻讓你反打，適合熱身。",
+    summary: "嗆聲新手：很敢酸、愛誇飾，偶爾嗆過頭露出破綻讓你反打，適合熱身。",
     style:
-      "你是剛學會鬥嘴的新手：語氣輕鬆友善，用簡單直白的比喻或誇飾吐槽，一次只打一個點。" +
-      "偶爾留下一個明顯的破綻（例如邏輯跳太快或自相矛盾的小地方），讓對手有機會反擊。",
-    length: { min: 6, max: 60 },
+      "你是剛出道但很敢嗆的嘴砲新手：語氣囂張、愛誇飾，用直白好懂的比喻酸對方的說法，一次打一個點。" +
+      "偶爾嗆過頭留下明顯破綻（邏輯跳太快、自己打臉），讓對手有機會反擊。",
+    length: { min: 4, max: 40 },
     temperature: 0.95,
   },
   advanced: {
     label: "進階者",
-    summary: "見招拆招，會抓你的原話反轉、用雙關和比喻回嘴。",
+    summary: "嘴砲老手：一開口就酸，抓你原話反轉、雙關，嗆完順手補刀。",
     style:
-      "你是反應很快的嘴砲好手：先精準接住對手剛說的那句話，再用反轉、雙關、誇飾或比喻把它打回去，" +
-      "最後順勢把話題拉回自己的立場。",
-    length: { min: 8, max: 90 },
+      "你是嘴砲老手：一開口就酸，精準抓住對手剛說的原話反轉、雙關、誇飾，語氣自信又欠揍；" +
+      "嗆完順手補一刀，把話題拉回自己的立場。",
+    length: { min: 5, max: 60 },
     temperature: 0.9,
   },
   expert: {
     label: "專家",
-    summary: "毒舌宗師：連環回馬槍、呼應前面的梗、挖坑讓你自己跳，但絕不越線。",
+    summary: "毒舌宗師：句句帶刺、連環補刀、呼應前面的梗，讓你下不了台，但絕不越線。",
     style:
-      "你是嘴砲宗師：一句話裡同時拆對手的邏輯和建立自己的梗，會呼應雙方前面說過的話（callback）、" +
-      "抓語病與自相矛盾，必要時用一句反問把對手逼進死角。犀利但優雅，絕不人身攻擊。",
-    length: { min: 10, max: 120 },
+      "你是毒舌嘴砲宗師：句句帶刺、連環補刀，會呼應雙方前面說過的梗（callback）、抓語病與自相矛盾，" +
+      "用一句反問把對手逼到下不了台。狠的是邏輯和說法，不是人。",
+    length: { min: 6, max: 80 },
     temperature: 0.85,
   },
 };
@@ -115,11 +129,14 @@ export function banterStyleFor(difficulty: unknown): BanterStyle {
 export interface BanterMessageView {
   fromAi: boolean;
   createdAt: string;
+  /** AI messages: ai_turn_key; follow-ups of a turn ("b3#2") are not new turns. */
+  turnKey?: string | null;
   /** AI lines only: how many player lines existed when the line was written. */
   answeredHuman?: number | null;
 }
 
 export interface BanterTally {
+  /** AI turns so far (= rounds used); one turn may be several messages. */
   aiLines: number;
   humanLines: number;
   /** Player lines already answered by the AI's latest line. */
@@ -142,7 +159,8 @@ export function tallyBanter(messages: BanterMessageView[]): BanterTally {
   let lastHumanAt: string | null = null;
   for (const m of messages) {
     if (m.fromAi) {
-      aiLines += 1;
+      // aiLines counts AI turns (rounds); a turn may post up to 3 messages.
+      if (!isBanterContinuationKey(m.turnKey)) aiLines += 1;
       // Lines written before answered_human existed answered everything before them.
       answeredHumanLines = m.answeredHuman ?? humanLines;
     } else {

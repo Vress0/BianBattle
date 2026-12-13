@@ -4,6 +4,7 @@ import {
   BANTER_IDLE_LIMIT_MS,
   banterAwaitsAi,
   banterIdleExpired,
+  banterLineKey,
   banterReplyTarget,
   banterRoundsFromAiProfile,
   decideBanterTurn,
@@ -11,15 +12,14 @@ import {
   type BanterTurnState,
 } from "@/lib/ai/banter/banter-rules";
 import { buildBanterContext, buildBanterSystemPrompt, buildBanterUserPrompt } from "@/lib/ai/banter/banter-prompt";
-import { containsBlockedTerm, validateBanterOutput } from "@/lib/ai/banter/banter-schema";
-import { runBanter } from "@/lib/ai/banter/banter-runner";
+import { containsBlockedTerm, validateBanterLines, validateBanterOutput } from "@/lib/ai/banter/banter-schema";
+import { runBanter, type BanterOutcome } from "@/lib/ai/banter/banter-runner";
 import { executeBanterTurn, type BanterTurnDeps } from "@/lib/ai/banter/banter-turn-service";
 import { resolveOpponentProvider } from "@/lib/ai/judge-provider";
 import { endedReasonLabel, endedReasonLabelFor } from "@/lib/match-display";
 import { JudgeError } from "@/lib/ai/judge-errors";
 import type { GeminiGenerate } from "@/lib/ai/gemini-client";
 import type { AiTurnRow, AiTurnStatus, AiTurnStore } from "@/lib/ai/opponent/ai-turn-service";
-import type { OpponentOutcome } from "@/lib/ai/opponent/opponent-runner";
 import type { BanterContext } from "@/lib/ai/banter/banter-prompt";
 
 const T0 = Date.UTC(2026, 11, 11, 12, 0, 0);
@@ -98,9 +98,9 @@ describe("decideBanterTurn", () => {
   });
 
   it("邊發邊回: only a short settle after a sent line, never a wait for typing", () => {
-    expect(decideBanterTurn(state({ lastHumanAt: iso(T0 - 500) }), now)).toEqual({ action: "idle", reason: "settling" });
-    // 1.5 s after the line it answers, whether or not the player is typing again.
-    expect(decideBanterTurn(state({ lastHumanAt: iso(T0 - 1_500) }), now).action).toBe("speak");
+    expect(decideBanterTurn(state({ lastHumanAt: iso(T0 - 200) }), now)).toEqual({ action: "idle", reason: "settling" });
+    // 0.5 s after the line it answers, whether or not the player is typing again.
+    expect(decideBanterTurn(state({ lastHumanAt: iso(T0 - 500) }), now).action).toBe("speak");
   });
 
   it("opens immediately as 正方 and marks the last round as final", () => {
@@ -233,15 +233,26 @@ describe("runBanter (fake transport)", () => {
     if (!openai.ok) throw new Error("provider");
     const generate = vi
       .fn<GeminiGenerate>()
-      .mockResolvedValueOnce(reply({ content: "靈魂？那你怎麼每次都剩下它", message_type: "rebuttal" }))
-      .mockResolvedValueOnce(reply({ content: "細細品嚐？你是在品嚐還是在拖延", message_type: "flaw" }));
+      .mockResolvedValueOnce(reply({ lines: [{ content: "靈魂？那你怎麼每次都剩下它", message_type: "rebuttal" }] }))
+      .mockResolvedValueOnce(
+        reply({
+          lines: [
+            { content: "蛤？細細品嚐？", message_type: "question" },
+            { content: "你那叫拖延，不叫品嚐啦", message_type: "flaw" },
+          ],
+        })
+      );
     const out = await runBanter(ctx(), openai, { geminiGenerate: generate, sleep: async () => {} });
     expect(out.attempts).toBe(2);
     expect(out.failed_attempts[0].code).toBe("invalid_output");
-    expect(out).toMatchObject({ provider: "openai", message_type: "flaw" });
+    expect(out.provider).toBe("openai");
+    expect(out.lines.map((l) => l.message_type)).toEqual(["question", "flaw"]);
     const call = generate.mock.calls[0][0];
     expect(call.systemInstruction).toContain("嘴砲");
+    expect(call.systemInstruction).toContain("1–3 則");
     expect(call.contents).toContain("<banter_record>");
+    // 秒回: banter asks the reasoning model not to think.
+    expect(call.reasoningEffort).toBe("none");
   });
 
   it("explicit mock yields labelled, valid, non-repeating lines for a 12-round match", async () => {
@@ -251,8 +262,11 @@ describe("runBanter (fake transport)", () => {
     for (let round = 1; round <= 12; round += 1) {
       lines.push({ side: "pro", content: `第 ${round} 句挑釁` });
       const out = await runBanter(ctx({ difficulty: "beginner", round, rounds: 12, final: round === 12, lines: [...lines] }), mock);
-      expect(out.content).toContain("MOCK");
-      lines.push({ side: "con", content: out.content });
+      expect(out.lines.length).toBeGreaterThanOrEqual(1);
+      for (const l of out.lines) {
+        expect(l.content).toContain("MOCK");
+        lines.push({ side: "con", content: l.content });
+      }
     }
   });
 });
@@ -283,9 +297,8 @@ class MemoryTurns implements AiTurnStore {
   }
 }
 
-const outcome = (content = "留到最後那叫逃避啦"): OpponentOutcome => ({
-  content,
-  message_type: "rebuttal",
+const outcome = (content = "留到最後那叫逃避啦"): BanterOutcome => ({
+  lines: [{ content, message_type: "rebuttal" }],
   provider: "openai",
   model: "m",
   attempts: 1,
@@ -319,6 +332,9 @@ function harness(init: Partial<BanterTurnState> = {}, over: Partial<BanterTurnDe
       db.status = "finished";
     }),
     now: () => new Date(t),
+    sleep: async (ms: number) => {
+      t += ms;
+    },
     ...over,
   };
   return { deps, db, posted, advance: (ms: number) => (t += ms) };
@@ -424,10 +440,16 @@ describe("executeBanterTurn", () => {
     expect(r.state === "failed" && r.message).not.toContain("判官");
   });
 
-  it("does not speak while the player is mid-burst", async () => {
-    const { deps } = harness({ lastHumanAt: iso(T0 - 200) });
-    expect(await executeBanterTurn(deps)).toEqual({ state: "idle", reason: "settling" });
-    expect(deps.generate).not.toHaveBeenCalled();
+  it("秒回: a poke inside the short settle waits it out in the same request, then answers", async () => {
+    const sleeps: number[] = [];
+    const h = harness({ lastHumanAt: iso(T0 - 200) });
+    h.deps.sleep = async (ms) => {
+      sleeps.push(ms);
+      h.advance(ms);
+    };
+    expect(await executeBanterTurn(h.deps)).toMatchObject({ state: "posted" });
+    expect(sleeps).toEqual([300]); // 500 ms settle − 200 ms already passed
+    expect(h.deps.generate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -481,5 +503,48 @@ describe("banter idle close", () => {
     expect(endedReasonLabelFor("timeout", "banter", null)).toBe("閒置自動結束");
     expect(endedReasonLabelFor("timeout", "banter", "pro")).toBe(endedReasonLabel("timeout", "banter"));
     expect(endedReasonLabelFor("timeout", "debate", null)).toBe(endedReasonLabel("timeout", "debate"));
+  });
+});
+
+// ─── 一次回 1–3 則 ────────────────────────────────────────────────────────────
+
+describe("multi-message AI turns", () => {
+  it("accepts 1–3 messages, drops invalid ones, ignores extras, accepts the old single shape", () => {
+    const ok = validateBanterLines(
+      {
+        lines: [
+          { content: "蛤？細細品嚐？", message_type: "question" },
+          { content: "你這智障論點", message_type: "rebuttal" }, // blocked → dropped, never posted
+          { content: "那叫拖延不叫品嚐啦", message_type: "flaw" },
+          { content: "第四則不會被送出", message_type: "rebuttal" },
+        ],
+      },
+      []
+    );
+    expect(ok.ok && ok.lines.map((l) => l.content)).toEqual(["蛤？細細品嚐？", "那叫拖延不叫品嚐啦"]);
+    expect(ok.ok && ok.dropped).toHaveLength(1);
+    // A repeat inside the same turn is dropped too.
+    const dup = validateBanterLines(
+      { lines: [{ content: "那叫拖延不叫品嚐啦", message_type: "flaw" }, { content: "那叫拖延，不叫品嚐啦！", message_type: "flaw" }] },
+      []
+    );
+    expect(dup.ok && dup.lines).toHaveLength(1);
+    expect(validateBanterLines({ content: "那叫拖延不叫品嚐啦", message_type: "flaw" }, []).ok).toBe(true);
+    expect(validateBanterLines({ lines: [] }, []).ok).toBe(false);
+    expect(validateBanterLines({ lines: [{ content: "你這智障論點", message_type: "rebuttal" }] }, []).ok).toBe(false);
+  });
+
+  it("a multi-message turn uses one round: follow-up keys do not count as new turns", () => {
+    expect([0, 1, 2].map((i) => banterLineKey("b3", i))).toEqual(["b3", "b3#2", "b3#3"]);
+    const t = tallyBanter([
+      { fromAi: false, createdAt: iso(T0) },
+      { fromAi: true, createdAt: iso(T0 + 1), answeredHuman: 1, turnKey: "b0" },
+      { fromAi: true, createdAt: iso(T0 + 2), answeredHuman: 1, turnKey: "b0#2" },
+      { fromAi: true, createdAt: iso(T0 + 3), answeredHuman: 1, turnKey: "b0#3" },
+      { fromAi: false, createdAt: iso(T0 + 4) },
+    ]);
+    expect(t.aiLines).toBe(1);
+    expect(t.answeredHumanLines).toBe(1);
+    expect(decideBanterTurn(state({ ...t, lastHumanAt: iso(T0 - 5_000) }), new Date(T0))).toMatchObject({ turnKey: "b1", round: 2 });
   });
 });
