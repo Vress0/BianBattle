@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { COACH_PRESET_QUESTIONS, MAX_COACH_QUESTION, type CoachResponse } from "@/lib/ai/coach/coach";
+import { COACH_PRESET_QUESTIONS, MAX_COACH_QUESTION, normalizeSeqRefs, type CoachResponse } from "@/lib/ai/coach/coach";
 
 interface CoachItem {
   id: string | null;
@@ -110,7 +110,7 @@ export default function CoachPanel({ matchId }: { matchId: string }) {
                 <span className="ml-2 rounded bg-red-600/80 px-1.5 py-0.5 text-[10px] font-bold text-white">MOCK</span>
               )}
             </p>
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-100">{item.response.answer}</p>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-100">{normalizeSeqRefs(item.response.answer)}</p>
 
             {item.response.evidence.length > 0 && (
               <div className="mt-3">
@@ -119,7 +119,7 @@ export default function CoachPanel({ matchId }: { matchId: string }) {
                   {item.response.evidence.map((e, j) => (
                     <li key={j} className="text-xs text-slate-300">
                       <span className="font-mono text-cyan-300">#{e.seq}</span>「{e.quote}」
-                      {e.note && <span className="text-slate-500"> — {e.note}</span>}
+                      {e.note && <span className="text-slate-500"> — {normalizeSeqRefs(e.note)}</span>}
                     </li>
                   ))}
                 </ul>
@@ -133,7 +133,7 @@ export default function CoachPanel({ matchId }: { matchId: string }) {
                   {item.response.fallacies.map((f, j) => (
                     <li key={j} className="text-xs text-slate-300">
                       <span className="font-mono text-cyan-300">#{f.seq}</span>
-                      <span className="ml-1 rounded bg-rose-500/15 px-1 text-rose-200">{f.type}</span> {f.explanation}
+                      <span className="ml-1 rounded bg-rose-500/15 px-1 text-rose-200">{f.type}</span> {normalizeSeqRefs(f.explanation)}
                     </li>
                   ))}
                 </ul>
@@ -146,7 +146,7 @@ export default function CoachPanel({ matchId }: { matchId: string }) {
                   改寫示範（依 #{item.response.improved_example.based_on_seq}）
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-200">
-                  {item.response.improved_example.text}
+                  {normalizeSeqRefs(item.response.improved_example.text)}
                 </p>
               </div>
             )}
@@ -155,7 +155,7 @@ export default function CoachPanel({ matchId }: { matchId: string }) {
               <p className="text-xs font-semibold text-slate-400">修行方向</p>
               <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-slate-300">
                 {item.response.drills.map((d, j) => (
-                  <li key={j}>{d}</li>
+                  <li key={j}>{normalizeSeqRefs(d)}</li>
                 ))}
               </ul>
             </div>

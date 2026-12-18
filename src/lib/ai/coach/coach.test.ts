@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCoachUserPrompt,
   mockCoach,
+  normalizeSeqRefs,
   validateCoachResponse,
   type CoachInput,
 } from "@/lib/ai/coach/coach";
@@ -58,6 +59,27 @@ describe("validateCoachResponse (grounding)", () => {
     expect(v.ok && v.value.improved_example).toBeNull();
     const stat = { ...good, answer: good.answer + "根據教育部統計，有 70% 學生支持你。" };
     expect(validateCoachResponse(stat, input).ok).toBe(false);
+  });
+
+  it("writes message references as #N, never seq N, and leaves quotes verbatim", () => {
+    expect(normalizeSeqRefs("你在 seq 3、seq 5 有抓到缺口；SEQ#2 也是")).toBe("你在 #3、#5 有抓到缺口；#2 也是");
+    expect(normalizeSeqRefs("based_on_seq 不是引用")).toBe("based_on_seq 不是引用");
+    const raw = {
+      ...good,
+      answer: good.answer + "你在 seq 1 的前提沒有證明。",
+      evidence: [{ seq: 2, quote: "必修課提供共同知識基礎", note: "對 seq 1 的回應" }],
+      fallacies: [{ seq: 1, type: "以偏概全", explanation: "seq 1 假設所有學生都清楚興趣" }],
+      drills: ["重寫 seq 1，補上理由"],
+    };
+    const v = validateCoachResponse(raw, input);
+    expect(v.ok).toBe(true);
+    if (v.ok) {
+      expect(v.value.answer).toContain("你在 #1 的前提");
+      expect(v.value.answer).not.toMatch(/seq/i);
+      expect(v.value.evidence[0]).toEqual({ seq: 2, quote: "必修課提供共同知識基礎", note: "對 #1 的回應" });
+      expect(v.value.fallacies[0].explanation).toBe("#1 假設所有學生都清楚興趣");
+      expect(v.value.drills).toEqual(["重寫 #1，補上理由"]);
+    }
   });
 
   it("requires concrete drills and a real answer", () => {

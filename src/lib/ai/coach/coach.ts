@@ -11,7 +11,7 @@
 import { normalizeForQuote } from "@/lib/ai/judge-schema";
 import { looksLikeFabricatedStatistic } from "@/lib/ai/opponent/opponent-schema";
 
-export const COACH_PROMPT_VERSION = "coach-v1.0";
+export const COACH_PROMPT_VERSION = "coach-v1.1";
 export const MAX_COACH_QUESTION = 300;
 
 export const COACH_PRESET_QUESTIONS = [
@@ -82,6 +82,7 @@ export const COACH_SYSTEM_PROMPT = `你是 BianBattle 的辯論教練「天機�
 
 【依據原則】
 - 所有診斷都必須以實際逐字稿為依據。evidence 的 quote 必須「逐字複製」自對應 seq 的 content 連續片段（不可改寫），至少 1 則、至多 6 則。
+- 在 answer、note、explanation、improved_example、drills 的文字裡提到某則發言時，一律寫成「#編號」（例如 #3），和畫面上的引用編號一致；不要寫「seq 3」。
 - 不要評論逐字稿中不存在的內容；若 transcript_complete 為 false，說明部分內容被截斷。
 - 不得編造研究、統計數據、法規或新聞；建議補強證據時，只能說明「應該去找哪一類可查證的資料」。
 
@@ -104,6 +105,15 @@ ${payload}
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
+/**
+ * The panel labels messages "#3"; the model sees them as `seq`. Rewrite any
+ * "seq 3" that slips into prose to "#3" so the two never disagree on screen.
+ * Verbatim quotes are not touched.
+ */
+export function normalizeSeqRefs(text: string): string {
+  return text.replace(/\bseq\s*[#＃]?\s*(\d+)/gi, "#$1");
+}
+
 type V = { ok: true; value: CoachResponse } | { ok: false; error: string };
 
 function str(v: unknown, min: number, max: number): string | null {
@@ -123,7 +133,8 @@ export function validateCoachResponse(raw: unknown, input: Pick<CoachInput, "tra
   const o = raw as Record<string, unknown>;
   const bySeq = new Map(input.transcript.map((m) => [m.seq, m]));
 
-  const answer = str(o.answer, 30, 1500);
+  const answerRaw = str(o.answer, 30, 1500);
+  const answer = answerRaw === null ? null : normalizeSeqRefs(answerRaw);
   if (!answer) return { ok: false, error: "answer 長度不符（30–1500 字）" };
 
   const evidence: CoachEvidence[] = [];
@@ -131,7 +142,7 @@ export function validateCoachResponse(raw: unknown, input: Pick<CoachInput, "tra
     const r = e as Record<string, unknown>;
     const seq = typeof r.seq === "number" && Number.isInteger(r.seq) ? r.seq : -1;
     const quote = str(r.quote, 2, 200);
-    const note = str(r.note, 1, 300) ?? "";
+    const note = normalizeSeqRefs(str(r.note, 1, 300) ?? "");
     const msg = bySeq.get(seq);
     if (!msg || !quote) continue;
     if (!normalizeForQuote(msg.content).includes(normalizeForQuote(quote))) continue;
@@ -148,7 +159,7 @@ export function validateCoachResponse(raw: unknown, input: Pick<CoachInput, "tra
     const type = str(r.type, 1, 20);
     const explanation = str(r.explanation, 4, 300);
     if (!bySeq.has(seq) || !type || !explanation) continue;
-    fallacies.push({ seq, type, explanation });
+    fallacies.push({ seq, type, explanation: normalizeSeqRefs(explanation) });
   }
 
   let improved: CoachResponse["improved_example"] = null;
@@ -156,12 +167,13 @@ export function validateCoachResponse(raw: unknown, input: Pick<CoachInput, "tra
     const r = o.improved_example as Record<string, unknown>;
     const seq = typeof r.based_on_seq === "number" ? r.based_on_seq : -1;
     const text = str(r.text, 20, 800);
-    if (text && bySeq.get(seq)?.side === input.my_side) improved = { based_on_seq: seq, text };
+    if (text && bySeq.get(seq)?.side === input.my_side) improved = { based_on_seq: seq, text: normalizeSeqRefs(text) };
   }
 
   const drills = (Array.isArray(o.drills) ? o.drills : [])
     .map((d) => str(d, 4, 200))
     .filter((d): d is string => d !== null)
+    .map(normalizeSeqRefs)
     .slice(0, 3);
   if (drills.length === 0) return { ok: false, error: "drills 至少需要 1 項" };
 
